@@ -1,0 +1,96 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { validate } from '../middleware/validate.js';
+import { setSessionCookie, clearSessionCookie } from '../auth/cookies.js';
+import { checkUserAccess } from '../services/access.service.js';
+
+const email = z
+  .string({ error: 'Ingresá tu email.' })
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: 'Ingresá un email válido.' }).max(254, { error: 'El email es demasiado largo.' }));
+
+// bcrypt solo considera los primeros 72 bytes de la contraseña.
+const password = z
+  .string({ error: 'Ingresá una contraseña.' })
+  .min(8, { error: 'La contraseña debe tener al menos 8 caracteres.' })
+  .refine((v) => Buffer.byteLength(v, 'utf8') <= 72, { error: 'La contraseña es demasiado larga (máximo 72 caracteres).' });
+
+export const registerSchema = z.object({
+  nombre: z
+    .string({ error: 'Ingresá tu nombre.' })
+    .trim()
+    .min(2, { error: 'Ingresá tu nombre (mínimo 2 caracteres).' })
+    .max(80, { error: 'El nombre es demasiado largo.' }),
+  email,
+  password,
+  acepta_privacidad: z.literal(true, { error: 'Para crear la cuenta tenés que aceptar la Política de Privacidad.' }),
+});
+
+export const loginSchema = z.object({
+  email,
+  password: z.string({ error: 'Ingresá tu contraseña.' }).min(1, { error: 'Ingresá tu contraseña.' }).max(200),
+});
+
+// Mapea errores de Google a un código que el frontend traduce a un mensaje.
+function googleErrorCode(err) {
+  if (err?.code === 'google_email_no_verificado') return 'google_email';
+  return 'google';
+}
+
+export function createAuthRouter({ config, tokens, userService, passport, limiters, logger }) {
+  const router = Router();
+  const front = config.frontendUrl;
+
+  const sendSession = (res, user, status = 200) => {
+    setSessionCookie(res, tokens.signSession(user), config);
+    res.status(status).json({ user: user.toPublic(), acceso: checkUserAccess(user) });
+  };
+
+  router.post('/register', limiters.register, validate(registerSchema), async (req, res) => {
+    const user = await userService.registerLocal(req.valid.body);
+    logger.info('Usuario registrado con email', { userId: user.id });
+    sendSession(res, user, 201);
+  });
+
+  router.post('/login', limiters.login, validate(loginSchema), async (req, res) => {
+    const user = await userService.authenticateLocal(req.valid.body);
+    sendSession(res, user);
+  });
+
+  router.post('/logout', (_req, res) => {
+    clearSessionCookie(res, config);
+    res.status(204).end();
+  });
+
+  // Responde 200 también sin sesión, para que el frontend no registre errores en consola.
+  router.get('/me', (req, res) => {
+    if (!req.user) return res.json({ user: null, acceso: null });
+    return res.json({ user: req.user.toPublic(), acceso: checkUserAccess(req.user) });
+  });
+
+  // 1) Inicio del flujo: redirige a la pantalla de consentimiento de Google.
+  router.get('/google', (req, res, next) => {
+    if (!passport) return res.redirect(`${front}/ingresar?error=google_no_disponible`);
+    return passport.authenticate('google', { session: false, prompt: 'select_account' })(req, res, next);
+  });
+
+  // 2) Callback: Google vuelve con ?code=...&state=...; se valida y se abre la sesión.
+  router.get('/google/callback', (req, res, next) => {
+    if (!passport) return res.redirect(`${front}/ingresar?error=google_no_disponible`);
+    return passport.authenticate('google', { session: false }, (err, user, info) => {
+      if (err) {
+        logger.warn('Error en el callback de Google', { message: err.message, code: err.code });
+        return res.redirect(`${front}/ingresar?error=${googleErrorCode(err)}`);
+      }
+      if (!user) {
+        logger.info('Ingreso con Google cancelado o inválido', { motivo: info?.message });
+        return res.redirect(`${front}/ingresar?error=google_cancelado`);
+      }
+      setSessionCookie(res, tokens.signSession(user), config);
+      return res.redirect(`${front}/app`);
+    })(req, res, next);
+  });
+
+  return router;
+}

@@ -1,0 +1,49 @@
+import jwt from 'jsonwebtoken';
+import { deriveKey } from '../utils/crypto.js';
+
+const ISSUER = 'sacsevi-api';
+const SESSION_AUDIENCE = 'sacsevi-web';
+const STREAM_AUDIENCE = 'sacsevi-stream';
+
+/**
+ * Tokens firmados (HS256) con claves derivadas del secreto maestro:
+ * - sesión: va en una cookie httpOnly y dura SESSION_DAYS.
+ * - streaming: corto, atado a un usuario y a un video; viaja en la URL del <video>.
+ */
+export function createTokenService(config) {
+  const sessionKey = deriveKey(config.secret, 'session-jwt');
+  const streamKey = deriveKey(config.secret, 'stream-jwt');
+
+  return {
+    signSession(user) {
+      return jwt.sign({ typ: 'session' }, sessionKey, {
+        algorithm: 'HS256',
+        subject: String(user._id ?? user.id),
+        issuer: ISSUER,
+        audience: SESSION_AUDIENCE,
+        expiresIn: `${config.session.days}d`,
+      });
+    },
+
+    verifySession(token) {
+      const payload = jwt.verify(token, sessionKey, { algorithms: ['HS256'], issuer: ISSUER, audience: SESSION_AUDIENCE });
+      if (payload.typ !== 'session') throw new Error('Tipo de token inválido');
+      return payload;
+    },
+
+    signStream({ userId, videoId, expiresAt }) {
+      return jwt.sign({ typ: 'stream', vid: String(videoId), exp: Math.floor(expiresAt.getTime() / 1000) }, streamKey, {
+        algorithm: 'HS256',
+        subject: String(userId),
+        issuer: ISSUER,
+        audience: STREAM_AUDIENCE,
+      });
+    },
+
+    verifyStream(token, videoId) {
+      const payload = jwt.verify(token, streamKey, { algorithms: ['HS256'], issuer: ISSUER, audience: STREAM_AUDIENCE });
+      if (payload.typ !== 'stream' || payload.vid !== String(videoId)) throw new Error('El token no corresponde a este video');
+      return payload;
+    },
+  };
+}

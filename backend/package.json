@@ -1,0 +1,48 @@
+{
+  "name": "sacsevi-videos-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API de la plataforma de videos de SACSEVI: registro y login (email y Google OAuth), acceso temporal de 90 días y streaming protegido.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "seed": "node src/scripts/seed.js",
+    "seed:demo": "node src/scripts/seed.js --demo",
+    "job:expire": "node src/jobs/run-expire.js",
+    "access:extend": "node src/scripts/extend-access.js",
+    "access:grant": "node src/scripts/grant-permission.js",
+    "media:add": "node src/scripts/add-video.js",
+    "media:check": "node src/scripts/check-media.js",
+    "media:samples": "node src/scripts/generate-samples.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1152.0",
+    "@aws-sdk/s3-request-presigner": "^3.1152.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.1",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.11.2",
+    "node-cron": "^4.6.0",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
+    "rate-limit-redis": "^6.0.1",
+    "redis": "^6.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.3.0",
+    "supertest": "^7.3.1",
+    "vitest": "^5.0.5"
+  }
+}

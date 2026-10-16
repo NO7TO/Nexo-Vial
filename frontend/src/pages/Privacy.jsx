@@ -1,0 +1,154 @@
+import { Link } from 'react-router';
+import { SITE } from '../config/site.js';
+import '../styles/app.css';
+
+// ⚠ Plantilla orientativa. Completá los datos de src/config/site.js y hacela revisar por un
+// profesional antes de publicar (RGPD de la UE y Ley N.º 18.331 de Uruguay, según corresponda).
+export default function Privacy() {
+  const { legal, contacto } = SITE;
+  return (
+    <>
+      <title>Política de privacidad · SACSEVI</title>
+      <div className="app-page">
+        <article className="container narrow prose">
+          <p className="kicker">Legal</p>
+          <h1>Política de privacidad y cookies</h1>
+          <p className="prose__updated">Última actualización: {legal.actualizada}</p>
+
+          <p>
+            En {SITE.nombreCorto} ({SITE.nombreCompleto}) cuidamos tus datos personales. Esta política explica qué datos tratamos cuando
+            usás este sitio y la plataforma de videos, para qué, durante cuánto tiempo y cómo podés ejercer tus derechos, conforme al
+            Reglamento General de Protección de Datos (RGPD, UE 2016/679) y a la Ley N.º 18.331 de Protección de Datos Personales de
+            Uruguay.
+          </p>
+
+          <h2>1. Responsable del tratamiento</h2>
+          <ul>
+            <li>Razón social: {legal.razonSocial}</li>
+            <li>Identificación fiscal: {legal.identificacionFiscal}</li>
+            <li>Domicilio: {legal.domicilio}</li>
+            <li>
+              Contacto para privacidad: <a href={`mailto:${legal.emailPrivacidad}`}>{legal.emailPrivacidad}</a>
+            </li>
+          </ul>
+
+          <h2>2. Qué datos tratamos</h2>
+          <ul>
+            <li>
+              <strong>Datos de tu cuenta:</strong> nombre, email y, si te registrás con email, tu contraseña (guardada solo como hash
+              cifrado con bcrypt; nadie puede leerla).
+            </li>
+            <li>
+              <strong>Si ingresás con Google:</strong> el identificador de tu cuenta de Google, tu nombre y tu email. No accedemos a tus
+              contactos, archivos ni a otros datos de Google.
+            </li>
+            <li>
+              <strong>Datos del servicio:</strong> fecha de alta, fecha de vencimiento del acceso, último ingreso, estado de la cuenta y
+              permisos sobre contenidos para organizaciones.
+            </li>
+            <li>
+              <strong>Datos técnicos:</strong> la dirección IP se usa de forma transitoria para limitar intentos abusivos (rate limiting) y
+              no se guarda asociada a tu cuenta.
+            </li>
+          </ul>
+
+          <h2>3. Para qué y con qué base legal</h2>
+          <ul>
+            <li>
+              <strong>Prestar el servicio</strong> (crear tu cuenta, darte acceso a los videos durante {SITE.diasDeAcceso} días y avisarte
+              cuándo vence): ejecución del contrato o de las condiciones del servicio que aceptás al registrarte (art. 6.1.b RGPD).
+            </li>
+            <li>
+              <strong>Seguridad</strong> (prevenir accesos indebidos y abusos): interés legítimo (art. 6.1.f RGPD).
+            </li>
+            <li>
+              <strong>Responder tus consultas</strong> cuando nos escribís: tu consentimiento y nuestro interés legítimo en atenderte.
+            </li>
+          </ul>
+          <p>No usamos tus datos para publicidad, no los vendemos y no tomamos decisiones automatizadas que te afecten.</p>
+
+          <h2>4. Cuánto tiempo los conservamos</h2>
+          <p>
+            Mientras tu cuenta exista. Al vencer el acceso, la cuenta se desactiva automáticamente; podés eliminarla cuando quieras desde{' '}
+            <Link to="/app/cuenta">Mi cuenta</Link>. Las cuentas vencidas pueden eliminarse de forma automática tras el plazo de
+            conservación que defina {SITE.nombreCorto}.
+          </p>
+
+          <h2>5. Con quién los compartimos</h2>
+          <p>
+            Solo con proveedores que nos ayudan a operar la plataforma y que actúan como encargados del tratamiento bajo contrato:
+            alojamiento del sitio y de la API, base de datos, almacenamiento de videos y Google (solo si elegís ingresar con Google).
+            Algunos de estos proveedores pueden estar fuera de tu país; en ese caso exigimos garantías adecuadas (por ejemplo, cláusulas
+            contractuales tipo de la Comisión Europea).
+          </p>
+
+          <h2>6. Tus derechos</h2>
+          <p>Podés ejercer en cualquier momento tus derechos de acceso, rectificación, supresión, portabilidad, limitación y oposición:</p>
+          <ul>
+            <li>
+              Desde <Link to="/app/cuenta">Mi cuenta</Link>: descargar tus datos (acceso y portabilidad), corregir tu nombre (rectificación)
+              o eliminar tu cuenta (supresión).
+            </li>
+            <li>
+              Escribiendo a <a href={`mailto:${legal.emailPrivacidad}`}>{legal.emailPrivacidad}</a>.
+            </li>
+          </ul>
+          <p>
+            Si considerás que no atendimos tu solicitud, podés reclamar ante la autoridad de control: en Uruguay, la Unidad Reguladora y de
+            Control de Datos Personales (URCDP); en la Unión Europea, la autoridad de protección de datos de tu país (en España, la AEPD).
+          </p>
+
+          <h2>7. Cookies</h2>
+          <p>
+            Este sitio usa únicamente cookies técnicas, necesarias para que el servicio funcione. No usamos cookies de análisis ni de
+            publicidad, por eso no te pedimos consentimiento.
+          </p>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Cookie</th>
+                <th scope="col">Para qué sirve</th>
+                <th scope="col">Duración</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>sacsevi_sesion</code>
+                </td>
+                <td>Mantener tu sesión iniciada (httpOnly, no accesible desde JavaScript).</td>
+                <td>7 días o hasta que cierres sesión</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>sacsevi_oauth</code>
+                </td>
+                <td>Proteger el ingreso con Google contra ataques CSRF.</td>
+                <td>10 minutos</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Además, el navegador guarda una marca local (<code>sacsevi:sesion</code>) para recordar si tenés una sesión abierta. No contiene
+            datos personales.
+          </p>
+
+          <h2>8. Seguridad</h2>
+          <p>
+            Usamos conexiones cifradas (HTTPS), contraseñas con hash, sesiones firmadas, enlaces de video temporales y límites de intentos
+            para proteger tu información.
+          </p>
+
+          <h2>9. Menores de edad</h2>
+          <p>La plataforma está dirigida a personas mayores de 18 años en el marco de actividades laborales o de formación.</p>
+
+          <h2>10. Cambios</h2>
+          <p>
+            Si cambiamos esta política te lo vamos a informar en el sitio. Para consultas generales, escribinos a{' '}
+            <a href={`mailto:${contacto.email}`}>{contacto.email}</a>.
+          </p>
+        </article>
+      </div>
+    </>
+  );
+}

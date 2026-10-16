@@ -1,0 +1,140 @@
+[
+  {
+    "slug": "seguridad-vial-en-contexto",
+    "titulo": "Seguridad vial en contexto",
+    "descripcion": "Por qué la siniestralidad vial es un problema de seguridad para las organizaciones y cómo afecta a las personas, a los bienes y a la cadena productiva.",
+    "modulo": "Módulo 1 · Introducción",
+    "orden": 1,
+    "duracion_segundos": 20,
+    "miniatura": "seguridad-vial-en-contexto.jpg",
+    "fuentes": [
+      {
+        "archivo": "seguridad-vial-en-contexto.mp4",
+        "tipo": "video/mp4",
+        "codecs": "avc1.640029, mp4a.40.2"
+      },
+      {
+        "archivo": "seguridad-vial-en-contexto.webm",
+        "tipo": "video/webm",
+        "codecs": "vp9, opus"
+      }
+    ],
+    "acceso": "general",
+    "publicado": true
+  },
+  {
+    "slug": "manejo-preventivo",
+    "titulo": "Manejo preventivo: estrategias, conocimiento y actitud",
+    "descripcion": "Qué significa conducir de manera preventiva: anticipar los errores propios y de los demás usuarios de la vía, con especial atención a peatones y ciclistas.",
+    "modulo": "Módulo 2 · Manejo preventivo",
+    "orden": 2,
+    "duracion_segundos": 20,
+    "miniatura": "manejo-preventivo.jpg",
+    "fuentes": [
+      {
+        "archivo": "manejo-preventivo.mp4",
+        "tipo": "video/mp4",
+        "codecs": "avc1.640029, mp4a.40.2"
+      },
+      {
+        "archivo": "manejo-preventivo.webm",
+        "tipo": "video/webm",
+        "codecs": "vp9, opus"
+      }
+    ],
+    "acceso": "general",
+    "publicado": true
+  },
+  {
+    "slug": "conocer-advertir-prever",
+    "titulo": "Conocer, advertir y prever el riesgo",
+    "descripcion": "Cómo reconocer a tiempo los factores de riesgo —velocidad inadecuada, maniobras indebidas, entorno— para evaluarlos y corregirlos.",
+    "modulo": "Módulo 3 · El método",
+    "orden": 3,
+    "duracion_segundos": 20,
+    "miniatura": "conocer-advertir-prever.jpg",
+    "fuentes": [
+      {
+        "archivo": "conocer-advertir-prever.mp4",
+        "tipo": "video/mp4",
+        "codecs": "avc1.640029, mp4a.40.2"
+      },
+      {
+        "archivo": "conocer-advertir-prever.webm",
+        "tipo": "video/webm",
+        "codecs": "vp9, opus"
+      }
+    ],
+    "acceso": "general",
+    "publicado": true
+  },
+  {
+    "slug": "normativa-y-emergencias",
+    "titulo": "Normativa y tácticas de emergencia",
+    "descripcion": "Las reglas de tránsito y las técnicas de emergencia como base de una conducción segura y de buenas decisiones.",
+    "modulo": "Módulo 4 · El método",
+    "orden": 4,
+    "duracion_segundos": 20,
+    "miniatura": "normativa-y-emergencias.jpg",
+    "fuentes": [
+      {
+        "archivo": "normativa-y-emergencias.mp4",
+        "tipo": "video/mp4",
+        "codecs": "avc1.640029, mp4a.40.2"
+      },
+      {
+        "archivo": "normativa-y-emergencias.webm",
+        "tipo": "video/webm",
+        "codecs": "vp9, opus"
+      }
+    ],
+    "acceso": "general",
+    "publicado": true
+  },
+  {
+    "slug": "habitos-de-conduccion-segura",
+    "titulo": "Hábitos de conducción segura",
+    "descripcion": "Cansancio, estrés, rutina y exceso de confianza: cómo sostener el estado de alerta en cada viaje y adoptar hábitos seguros.",
+    "modulo": "Módulo 5 · Hábitos",
+    "orden": 5,
+    "duracion_segundos": 20,
+    "miniatura": "habitos-de-conduccion-segura.jpg",
+    "fuentes": [
+      {
+        "archivo": "habitos-de-conduccion-segura.mp4",
+        "tipo": "video/mp4",
+        "codecs": "avc1.640029, mp4a.40.2"
+      },
+      {
+        "archivo": "habitos-de-conduccion-segura.webm",
+        "tipo": "video/webm",
+        "codecs": "vp9, opus"
+      }
+    ],
+    "acceso": "general",
+    "publicado": true
+  },
+  {
+    "slug": "gestion-de-riesgos-viales",
+    "titulo": "Gestión de riesgos viales en la organización",
+    "descripcion": "Evaluación de factores de riesgo, análisis de rutas de servicio, protocolos de vehículos y plan de actuación post siniestro. Requiere autorización de tu organización.",
+    "modulo": "Módulo 6 · Para organizaciones",
+    "orden": 6,
+    "duracion_segundos": 20,
+    "miniatura": "gestion-de-riesgos-viales.jpg",
+    "fuentes": [
+      {
+        "archivo": "gestion-de-riesgos-viales.mp4",
+        "tipo": "video/mp4",
+        "codecs": "avc1.640029, mp4a.40.2"
+      },
+      {
+        "archivo": "gestion-de-riesgos-viales.webm",
+        "tipo": "video/webm",
+        "codecs": "vp9, opus"
+      }
+    ],
+    "acceso": "restringido",
+    "publicado": true
+  }
+]

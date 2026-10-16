@@ -1,0 +1,137 @@
+# Blueprint de Render (https://render.com/docs/blueprint-spec)
+# Crea la API, la tarea nocturna de expiración y el sitio estático del frontend.
+# Los valores con `sync: false` se completan en el panel de Render al crear el Blueprint.
+# Guía paso a paso: docs/despliegue.md
+services:
+  # --- API (Node.js + Express) ---
+  - type: web
+    runtime: node
+    name: sacsevi-api
+    rootDir: backend
+    region: virginia # usá la misma región que tu cluster de MongoDB Atlas
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # domains:
+    #   - api.sacsevi.com
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL # ej. https://sacsevi.com
+        sync: false
+      - key: PUBLIC_API_URL # ej. https://api.sacsevi.com
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CALLBACK_URL # ej. https://api.sacsevi.com/api/auth/google/callback
+        sync: false
+      - key: TRUST_PROXY
+        value: '1'
+      # La tarea nocturna corre como Cron Job aparte (abajo), no dentro de cada instancia.
+      - key: ENABLE_CRON
+        value: 'false'
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION # Cloudflare R2: auto
+        sync: false
+      - key: S3_ENDPOINT # Cloudflare R2: https://<account-id>.r2.cloudflarestorage.com
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      # Con más de una instancia, descomentá el Key Value de abajo y esta variable:
+      # - key: REDIS_URL
+      #   fromService:
+      #     type: keyvalue
+      #     name: sacsevi-ratelimit
+      #     property: connectionString
+    # Escalado horizontal automático (requiere workspace Pro o superior):
+    # scaling:
+    #   minInstances: 2
+    #   maxInstances: 4
+    #   targetCPUPercent: 70
+    #   targetMemoryPercent: 75
+
+  # --- Tarea nocturna: desactiva usuarios con el acceso vencido ---
+  # Render interpreta el horario en UTC: 06:00 UTC = 03:00 en Montevideo (UTC-3).
+  - type: cron
+    runtime: node
+    name: sacsevi-expirar-usuarios
+    rootDir: backend
+    region: virginia
+    plan: starter
+    schedule: '0 6 * * *'
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run job:expire
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        fromService:
+          type: web
+          name: sacsevi-api
+          envVarKey: JWT_SECRET
+      - key: PURGE_AFTER_DAYS
+        value: '0'
+
+  # --- Frontend (sitio estático; alternativa a Netlify/Vercel) ---
+  - type: web
+    runtime: static
+    name: sacsevi-web
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: frontend/dist
+    # domains:
+    #   - sacsevi.com
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: VITE_API_URL # ej. https://api.sacsevi.com/api
+        sync: false
+      - key: VITE_SITE_URL # ej. https://sacsevi.com
+        sync: false
+      - key: VITE_MEDIA_ORIGINS # ej. https://<account-id>.r2.cloudflarestorage.com
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+  # --- Redis compartido para el rate limit (solo con varias instancias de la API) ---
+  # - type: keyvalue
+  #   name: sacsevi-ratelimit
+  #   plan: starter
+  #   ipAllowList: []
+  #   maxmemoryPolicy: allkeys-lru

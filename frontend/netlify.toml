@@ -1,0 +1,35 @@
+# Netlify: en "Base directory" poné `frontend`. Variables: VITE_API_URL (y VITE_MEDIA_ORIGINS si usás S3/R2).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Mientras no tengas dominio propio: reenviá /api a la API para que las cookies sean de primera parte.
+# En ese caso usá VITE_API_URL=/api y GOOGLE_CALLBACK_URL=https://<tu-sitio>.netlify.app/api/auth/google/callback
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://sacsevi-api.onrender.com/api/:splat"
+#   status = 200
+#   force = true
+
+# SPA: todas las rutas las resuelve React Router.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

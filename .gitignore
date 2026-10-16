@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+
+# Archivos generados por los tests
+backend/tests/fixtures/
+
+# Videos reales pesados: en producción van a S3/R2 (ver docs/videos.md).
+# Los 6 videos de ejemplo de media/videos sí se incluyen en el repositorio.
+backend/media/originales/
