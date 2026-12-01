@@ -9,7 +9,7 @@ export const SITE = {
   eslogan: 'Unimos experiencia, impulsamos el futuro vial',
 
   contacto: {
-    email: 'contacto@nexovial.example', // COMPLETAR
+    email: 'pablo.ottonello@nexovial.site',
     telefono: '', // COMPLETAR, ej. '+598 99 123 456'
     whatsapp: '', // COMPLETAR, solo números con código de país, ej. '59899123456'
     ciudad: 'Uruguay', // COMPLETAR, ej. 'Montevideo, Uruguay'
@@ -28,7 +28,7 @@ export const SITE = {
     razonSocial: '[Razón social de Nexo Vial]', // COMPLETAR
     identificacionFiscal: '[RUT]', // COMPLETAR
     domicilio: '[Domicilio legal]', // COMPLETAR
-    emailPrivacidad: 'privacidad@nexovial.example', // COMPLETAR
+    emailPrivacidad: 'pablo.ottonello@nexovial.site',
     actualizada: '1 de diciembre de 2026',
   },
 };
