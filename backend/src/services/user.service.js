@@ -1,12 +1,11 @@
 import bcrypt from 'bcryptjs';
 import { User } from '../models/index.js';
 import { HttpError } from '../utils/httpError.js';
-import { addDays } from '../utils/dates.js';
 
 let dummyHash;
 /** Hash ficticio para que un email inexistente tarde lo mismo que una contraseña incorrecta. */
 function getDummyHash(rounds) {
-  dummyHash ??= bcrypt.hashSync('sacsevi-dummy-password', rounds);
+  dummyHash ??= bcrypt.hashSync('nexovial-dummy-password', rounds);
   return dummyHash;
 }
 
@@ -24,7 +23,6 @@ export function createUserService(config) {
           email,
           password_hash: await bcrypt.hash(password, config.bcryptRounds),
           proveedores: ['local'],
-          fecha_expiracion: addDays(now, config.accessDays),
           ultimo_login: now,
           privacidad: { version: config.privacyPolicyVersion, aceptada_en: now },
         });
@@ -56,7 +54,7 @@ export function createUserService(config) {
     /**
      * Alta o ingreso con Google. Busca por google_id; si no existe, vincula una cuenta local
      * con el mismo email (solo si Google lo marca como verificado) o crea un usuario nuevo
-     * con fecha_expiracion a 90 días.
+     * (sin acceso al curso hasta que lo compre).
      */
     async findOrCreateGoogleUser(profile) {
       const googleId = profile?.id;
@@ -93,7 +91,6 @@ export function createUserService(config) {
           email,
           google_id: googleId,
           proveedores: ['google'],
-          fecha_expiracion: addDays(now, config.accessDays),
           ultimo_login: now,
           privacidad: { version: config.privacyPolicyVersion, aceptada_en: now },
         });

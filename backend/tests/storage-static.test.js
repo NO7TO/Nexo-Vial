@@ -12,12 +12,12 @@ describe('almacenamiento S3 (URLs prefirmadas)', () => {
     process.env.AWS_SECRET_ACCESS_KEY = 'secreto-de-ejemplo';
     const storage = await createS3Storage({
       mediaDir: '/tmp',
-      s3: { bucket: 'sacsevi-videos', region: 'us-east-1', prefix: 'prod/', forcePathStyle: false },
+      s3: { bucket: 'nexovial-videos', region: 'us-east-1', prefix: 'prod/', forcePathStyle: false },
     });
     const url = new URL(
       await storage.sourceUrl({ video: { fuentes: [{ archivo: 'clase-1.mp4', tipo: 'video/mp4' }] }, index: 0, expiresInSeconds: 3600 }),
     );
-    expect(url.hostname).toBe('sacsevi-videos.s3.us-east-1.amazonaws.com');
+    expect(url.hostname).toBe('nexovial-videos.s3.us-east-1.amazonaws.com');
     expect(url.pathname).toBe('/prod/videos/clase-1.mp4');
     expect(url.searchParams.get('X-Amz-Expires')).toBe('3600');
     expect(url.searchParams.get('response-content-type')).toBe('video/mp4');
@@ -52,7 +52,7 @@ describe('frontend servido por la API (STATIC_DIR)', () => {
   let dir;
   beforeAll(async () => {
     await connectTestDb();
-    dir = await mkdtemp(path.join(os.tmpdir(), 'sacsevi-static-'));
+    dir = await mkdtemp(path.join(os.tmpdir(), 'nexovial-static-'));
     await mkdir(path.join(dir, 'assets'));
     await writeFile(path.join(dir, 'index.html'), '<!doctype html><title>SACSEVI</title>');
     await writeFile(path.join(dir, 'assets', 'app.js'), 'console.log(1)');

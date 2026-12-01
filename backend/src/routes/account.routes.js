@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { User, Permission } from '../models/index.js';
+import { User, Progreso, Pago } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { clearSessionCookie } from '../auth/cookies.js';
@@ -21,8 +21,11 @@ export function createAccountRouter({ config, logger }) {
 
   router.get('/export', async (req, res) => {
     const user = await User.findById(req.user._id).lean();
-    const permisos = await Permission.find({ usuario: req.user._id }).populate('video', 'titulo slug').lean();
-    res.set('Content-Disposition', 'attachment; filename="sacsevi-mis-datos.json"');
+    const [progresos, pagos] = await Promise.all([
+      Progreso.find({ usuario: req.user._id }).populate('modulo', 'orden titulo').lean(),
+      Pago.find({ usuario: req.user._id }).sort({ creado_en: -1 }).lean(),
+    ]);
+    res.set('Content-Disposition', 'attachment; filename="nexovial-mis-datos.json"');
     res.json({
       generado_en: new Date().toISOString(),
       usuario: {
@@ -41,10 +44,20 @@ export function createAccountRouter({ config, logger }) {
         actualizado_en: user.actualizado_en,
       },
       acceso: checkUserAccess(req.user),
-      permisos: permisos.map((p) => ({
-        video: p.video ? { titulo: p.video.titulo, slug: p.video.slug } : null,
-        expira_en: p.expira_en,
-        otorgado_en: p.otorgado_en,
+      avance: progresos.map((p) => ({
+        modulo: p.modulo ? { orden: p.modulo.orden, titulo: p.modulo.titulo } : null,
+        video_visto_en: p.video?.visto_en ?? null,
+        aprobado_en: p.aprobado_en,
+        intentos: (p.intentos ?? []).map((i) => ({ fecha: i.fecha, aciertos: i.aciertos, total: i.total, aprobado: i.aprobado })),
+      })),
+      pagos: pagos.map((p) => ({
+        concepto: p.concepto,
+        monto: p.monto,
+        moneda: p.moneda,
+        estado: p.estado,
+        metodo: p.metodo,
+        creado_en: p.creado_en,
+        acceso_hasta: p.acceso_hasta,
       })),
     });
   });
@@ -56,7 +69,9 @@ export function createAccountRouter({ config, logger }) {
   });
 
   router.delete('/', validate(deleteSchema), async (req, res) => {
-    await Permission.deleteMany({ usuario: req.user._id });
+    await Progreso.deleteMany({ usuario: req.user._id });
+    // Los cobros se conservan (obligación contable) pero sin datos personales.
+    await Pago.updateMany({ usuario: req.user._id }, { $set: { usuario: null, email: null } });
     await User.deleteOne({ _id: req.user._id });
     clearSessionCookie(res, config);
     logger.info('Cuenta eliminada a pedido del usuario', { userId: req.user.id });

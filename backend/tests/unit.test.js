@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { checkUserAccess, checkVideoAccess, MOTIVO } from '../src/services/access.service.js';
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import { checkUserAccess, MOTIVO } from '../src/services/access.service.js';
+import { buildCourseState, summarizeCourse, nextWatchState, gradeAnswers, sanitizeQuestions, ESTADO } from '../src/services/course.service.js';
+import { verifyMercadoPagoSignature, mapPaymentStatus } from '../src/services/mercadopago.service.js';
+import { createBunnyService, bunnyStatusToEstado } from '../src/services/bunny.service.js';
+import { faltantesParaPublicar } from '../src/models/Modulo.js';
 import { addDays, daysUntil, DAY_MS } from '../src/utils/dates.js';
 import { deriveKey, seal, unseal } from '../src/utils/crypto.js';
 import { createTokenService } from '../src/services/token.service.js';
@@ -7,7 +13,7 @@ import { loadConfig } from '../src/config/env.js';
 import { testConfig } from './helpers.js';
 
 const NOW = new Date('2026-10-15T12:00:00Z');
-const user = (data = {}) => ({ _id: 'u1', activo: true, rol: 'usuario', fecha_expiracion: addDays(NOW, 90), ...data });
+const user = (data = {}) => ({ _id: 'u1', activo: true, rol: 'alumno', fecha_expiracion: addDays(NOW, 90), ...data });
 
 describe('checkUserAccess (checkAccess)', () => {
   it('da acceso si la fecha actual es anterior a fecha_expiracion', () => {
@@ -33,8 +39,18 @@ describe('checkUserAccess (checkAccess)', () => {
     expect(checkUserAccess(user({ activo: false }), NOW)).toMatchObject({ tiene_acceso: false, motivo: MOTIVO.INACTIVO });
   });
 
-  it('los administradores no vencen', () => {
-    expect(checkUserAccess(user({ rol: 'admin', fecha_expiracion: addDays(NOW, -30) }), NOW).tiene_acceso).toBe(true);
+  it('instructores y administradores siempre tienen acceso', () => {
+    for (const rol of ['instructor', 'admin']) {
+      expect(checkUserAccess(user({ rol, fecha_expiracion: null }), NOW)).toMatchObject({ tiene_acceso: true, motivo: MOTIVO.STAFF });
+    }
+  });
+
+  it('un alumno que todavía no compró el curso no tiene acceso', () => {
+    expect(checkUserAccess(user({ fecha_expiracion: null }), NOW)).toMatchObject({ tiene_acceso: false, motivo: MOTIVO.SIN_COMPRA, fecha_expiracion: null });
+  });
+
+  it('un alumno vencido y desactivado por la tarea nocturna figura como expirado', () => {
+    expect(checkUserAccess(user({ fecha_expiracion: addDays(NOW, -3), activo: false }), NOW).motivo).toBe(MOTIVO.EXPIRADO);
   });
 
   it('cuenta los días restantes redondeando hacia arriba', () => {
@@ -42,32 +58,176 @@ describe('checkUserAccess (checkAccess)', () => {
   });
 });
 
-describe('checkVideoAccess', () => {
-  const general = { _id: 'v1', acceso: 'general' };
-  const restringido = { _id: 'v2', acceso: 'restringido' };
+describe('curso: desbloqueo en orden', () => {
+  const id = () => new mongoose.Types.ObjectId();
+  const modulos = [{ _id: id() }, { _id: id() }, { _id: id() }];
+  const prog = (m, data) => ({ modulo: m._id, ...data });
 
-  it('video general: alcanza con el acceso vigente', () => {
-    expect(checkVideoAccess({ user: user(), video: general, now: NOW }).tiene_acceso).toBe(true);
+  it('un alumno nuevo solo tiene desbloqueado el primer módulo', () => {
+    const s = buildCourseState(modulos, []);
+    expect(s.map((x) => x.estado)).toEqual([ESTADO.DISPONIBLE, ESTADO.BLOQUEADO, ESTADO.BLOQUEADO]);
+    expect(summarizeCourse(s)).toMatchObject({ total: 3, aprobados: 0, porcentaje: 0, completo: false, modulo_actual: String(modulos[0]._id) });
   });
 
-  it('video restringido sin permiso', () => {
-    expect(checkVideoAccess({ user: user(), video: restringido, now: NOW })).toMatchObject({
-      tiene_acceso: false,
-      motivo: MOTIVO.PERMISO_REQUERIDO,
-    });
+  it('aprobar un módulo desbloquea el siguiente; ver el video deja la evaluación pendiente', () => {
+    const s = buildCourseState(modulos, [prog(modulos[0], { aprobado_en: NOW }), prog(modulos[1], { video: { visto_en: NOW } })]);
+    expect(s.map((x) => x.estado)).toEqual([ESTADO.APROBADO, ESTADO.EVALUACION, ESTADO.BLOQUEADO]);
   });
 
-  it('video restringido con permiso vigente y con permiso vencido', () => {
-    expect(checkVideoAccess({ user: user(), video: restringido, permiso: { expira_en: null }, now: NOW }).tiene_acceso).toBe(true);
-    expect(checkVideoAccess({ user: user(), video: restringido, permiso: { expira_en: addDays(NOW, -1) }, now: NOW })).toMatchObject({
-      tiene_acceso: false,
-      motivo: MOTIVO.PERMISO_VENCIDO,
-    });
+  it('si se agrega un módulo intermedio, los siguientes vuelven a quedar bloqueados', () => {
+    const s = buildCourseState(modulos, [prog(modulos[0], { aprobado_en: NOW }), prog(modulos[2], { aprobado_en: NOW })]);
+    expect(s.map((x) => x.estado)).toEqual([ESTADO.APROBADO, ESTADO.DISPONIBLE, ESTADO.APROBADO]);
+    expect(s[2].desbloqueado).toBe(false);
   });
 
-  it('un permiso no habilita a un usuario vencido', () => {
-    const r = checkVideoAccess({ user: user({ fecha_expiracion: addDays(NOW, -1) }), video: restringido, permiso: {}, now: NOW });
-    expect(r).toMatchObject({ tiene_acceso: false, motivo: MOTIVO.EXPIRADO, video_id: 'v2' });
+  it('instructores y admins ven todo desbloqueado', () => {
+    expect(buildCourseState(modulos, [], { staff: true }).every((x) => x.desbloqueado)).toBe(true);
+  });
+
+  it('curso completo', () => {
+    const s = buildCourseState(modulos, modulos.map((m) => prog(m, { aprobado_en: NOW })));
+    expect(summarizeCourse(s)).toMatchObject({ aprobados: 3, porcentaje: 100, completo: true, modulo_actual: null });
+  });
+});
+
+describe('curso: avance del video', () => {
+  it('el primer aviso solo puede avanzar 15 s: no alcanza con saltar al final', () => {
+    const r = nextWatchState({ video: {}, posicion: 590, duracion: 600, now: NOW });
+    expect(r).toMatchObject({ posicion_max: 15, visto: false });
+  });
+
+  it('avanza al ritmo del tiempo real (hasta 2x más un margen)', () => {
+    const video = { posicion_max: 100, ultima_actualizacion: new Date(NOW.getTime() - 15_000) };
+    expect(nextWatchState({ video, posicion: 115, duracion: 600, now: NOW }).posicion_max).toBe(115);
+    expect(nextWatchState({ video, posicion: 500, duracion: 600, now: NOW }).posicion_max).toBe(140);
+  });
+
+  it('una pausa larga no habilita a saltar todo el video', () => {
+    const video = { posicion_max: 100, ultima_actualizacion: new Date(NOW.getTime() - 3600_000) };
+    expect(nextWatchState({ video, posicion: 590, duracion: 600, now: NOW }).posicion_max).toBe(230);
+  });
+
+  it('volver atrás no reduce lo visto', () => {
+    const video = { posicion_max: 300, ultima_actualizacion: new Date(NOW.getTime() - 15_000) };
+    expect(nextWatchState({ video, posicion: 10, duracion: 600, now: NOW }).posicion_max).toBe(300);
+  });
+
+  it('se considera visto al llegar al porcentaje mínimo, usando la duración real del módulo si se conoce', () => {
+    const video = { posicion_max: 520, ultima_actualizacion: new Date(NOW.getTime() - 15_000) };
+    expect(nextWatchState({ video, posicion: 540, duracion: 9999, duracionModulo: 600, minimoVisto: 90, now: NOW }).visto).toBe(true);
+    expect(nextWatchState({ video, posicion: 530, duracionModulo: 600, minimoVisto: 90, now: NOW }).visto).toBe(false);
+  });
+});
+
+describe('curso: corrección de evaluaciones', () => {
+  const ops = (correcta) => [0, 1, 2].map((i) => ({ _id: new mongoose.Types.ObjectId(), texto: `op ${i}`, correcta: i === correcta }));
+  const modulo = {
+    minimo_aprobacion: 100,
+    preguntas: [
+      { _id: new mongoose.Types.ObjectId(), enunciado: 'a', opciones: ops(1), explicacion: 'x' },
+      { _id: new mongoose.Types.ObjectId(), enunciado: 'b', opciones: ops(2), explicacion: 'y' },
+    ],
+  };
+  const resp = (idxs) => modulo.preguntas.map((p, i) => ({ pregunta: String(p._id), opcion: String(p.opciones[idxs[i]]._id) }));
+
+  it('aprueba solo con todas correctas cuando el mínimo es 100 %', () => {
+    expect(gradeAnswers(modulo, resp([1, 2]))).toMatchObject({ aciertos: 2, total: 2, porcentaje: 100, aprobado: true });
+    expect(gradeAnswers(modulo, resp([1, 0]))).toMatchObject({ aciertos: 1, porcentaje: 50, aprobado: false });
+  });
+
+  it('respeta un mínimo de aprobación menor', () => {
+    expect(gradeAnswers({ ...modulo, minimo_aprobacion: 50 }, resp([1, 0])).aprobado).toBe(true);
+  });
+
+  it('respuestas faltantes o de otra pregunta cuentan como incorrectas', () => {
+    const otra = String(modulo.preguntas[1].opciones[2]._id);
+    const r = gradeAnswers(modulo, [{ pregunta: String(modulo.preguntas[0]._id), opcion: otra }]);
+    expect(r.detalle.map((d) => [d.opcion, d.correcta])).toEqual([[null, false], [null, false]]);
+  });
+
+  it('las preguntas que ve el alumno no dicen cuál es la correcta', () => {
+    const json = JSON.stringify(sanitizeQuestions(modulo.preguntas));
+    expect(json).not.toContain('correcta');
+    expect(json).not.toContain('explicacion');
+  });
+
+  it('un módulo se publica solo con video listo y al menos una pregunta', () => {
+    expect(faltantesParaPublicar({ video: { proveedor: 'ninguno' }, preguntas: [] })).toHaveLength(2);
+    expect(faltantesParaPublicar({ video: { proveedor: 'bunny', bunny_id: 'x', estado: 'procesando' }, preguntas: [{}] })).toEqual([
+      'un video listo para reproducir',
+    ]);
+    expect(faltantesParaPublicar({ video: { proveedor: 'bunny', bunny_id: 'x', estado: 'listo' }, preguntas: [{}] })).toEqual([]);
+  });
+});
+
+describe('Mercado Pago: firma de los webhooks', () => {
+  const secret = 'clave-secreta-del-webhook';
+  const firmar = (manifest) => crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+
+  it('acepta una firma válida (manifest id;request-id;ts) y rechaza una alterada', () => {
+    const v1 = firmar('id:123456;request-id:req-1;ts:1742505638683;');
+    const ok = verifyMercadoPagoSignature({ secret, xSignature: `ts=1742505638683,v1=${v1}`, xRequestId: 'req-1', dataId: '123456' });
+    expect(ok.verificada).toBe(true);
+    const mal = verifyMercadoPagoSignature({ secret, xSignature: `ts=1742505638683,v1=${v1}`, xRequestId: 'req-1', dataId: '999' });
+    expect(mal).toMatchObject({ verificada: false, motivo: 'firma_invalida' });
+  });
+
+  it('usa el data.id en minúsculas y omite las partes que no vienen', () => {
+    const v1 = firmar('id:abc123;ts:1700000000;');
+    expect(verifyMercadoPagoSignature({ secret, xSignature: `ts=1700000000,v1=${v1}`, dataId: 'ABC123' }).verificada).toBe(true);
+  });
+
+  it('sin secreto configurado no se puede verificar; sin cabecera, se rechaza', () => {
+    expect(verifyMercadoPagoSignature({ secret: undefined, xSignature: 'x' }).verificada).toBeNull();
+    expect(verifyMercadoPagoSignature({ secret, xSignature: undefined }).verificada).toBe(false);
+  });
+
+  it('estados de pago', () => {
+    expect(['approved', 'pending', 'in_process', 'rejected', 'cancelled', 'refunded', 'charged_back'].map(mapPaymentStatus)).toEqual([
+      'aprobado',
+      'en_proceso',
+      'en_proceso',
+      'rechazado',
+      'cancelado',
+      'reembolsado',
+      'reembolsado',
+    ]);
+  });
+});
+
+describe('Bunny Stream', () => {
+  const config = testConfig({ BUNNY_LIBRARY_ID: '12345', BUNNY_API_KEY: 'api-key', BUNNY_TOKEN_KEY: 'token-key', BUNNY_CDN_HOSTNAME: 'vz-abc.b-cdn.net', BUNNY_WEBHOOK_SECRET: 'read-only-key' });
+  const bunny = createBunnyService(config);
+  const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+  it('URL del reproductor firmada: SHA256(token key + video + vencimiento)', () => {
+    const expires = new Date('2026-12-01T12:00:00Z');
+    const url = new URL(bunny.embedUrl('video-1', expires));
+    const exp = Math.floor(expires.getTime() / 1000);
+    expect(url.origin + url.pathname).toBe('https://player.mediadelivery.net/embed/12345/video-1');
+    expect(url.searchParams.get('expires')).toBe(String(exp));
+    expect(url.searchParams.get('token')).toBe(sha256(`token-keyvideo-1${exp}`));
+  });
+
+  it('credenciales de subida TUS: SHA256(library + api key + vencimiento + video)', () => {
+    const now = Date.UTC(2026, 11, 1);
+    const { endpoint, headers } = bunny.uploadCredentials('video-1', { now, expiresInSeconds: 3600 });
+    const expire = Math.floor(now / 1000) + 3600;
+    expect(endpoint).toBe('https://video.bunnycdn.com/tusupload');
+    expect(headers).toEqual({ AuthorizationSignature: sha256(`12345api-key${expire}video-1`), AuthorizationExpire: String(expire), VideoId: 'video-1', LibraryId: '12345' });
+  });
+
+  it('firma del webhook (HMAC-SHA256 del cuerpo crudo con la Read-only API key)', () => {
+    const body = Buffer.from('{"VideoGuid":"video-1","Status":3}');
+    const firma = crypto.createHmac('sha256', 'read-only-key').update(body).digest('hex');
+    expect(bunny.verifyWebhook(body, firma)).toBe(true);
+    expect(bunny.verifyWebhook(body, firma.replace(/.$/, '0'))).toBe(false);
+  });
+
+  it('estado de codificación y miniatura', () => {
+    expect([0, 1, 2, 4, 5, 6].map((status) => bunnyStatusToEstado({ status }))).toEqual(['subiendo', 'procesando', 'procesando', 'listo', 'error', 'error']);
+    expect(bunnyStatusToEstado({ status: 3, availableResolutions: '360p,720p' })).toBe('listo');
+    expect(bunny.thumbnailUrl({ guid: 'video-1', thumbnailFileName: 'thumbnail.jpg' })).toBe('https://vz-abc.b-cdn.net/video-1/thumbnail.jpg');
   });
 });
 

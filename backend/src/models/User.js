@@ -1,12 +1,17 @@
 import mongoose from 'mongoose';
-import { addDays } from '../utils/dates.js';
 
 export const DEFAULT_ACCESS_DAYS = 90;
 
-function accessDaysFromEnv() {
-  const n = Number.parseInt(process.env.ACCESS_DAYS ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_ACCESS_DAYS;
-}
+/**
+ * Roles:
+ * - alumno: compra el curso y lo cursa en orden.
+ * - instructor: gestiona módulos, videos y preguntas, y ve el avance de los alumnos.
+ * - admin: todo lo anterior, más usuarios, roles, pagos y ajustes del curso.
+ */
+export const ROLES = Object.freeze(['alumno', 'instructor', 'admin']);
+export const STAFF_ROLES = Object.freeze(['instructor', 'admin']);
+
+export const isStaff = (user) => STAFF_ROLES.includes(user?.rol);
 
 const userSchema = new mongoose.Schema(
   {
@@ -16,15 +21,11 @@ const userSchema = new mongoose.Schema(
     password_hash: { type: String, select: false },
     google_id: { type: String, unique: true, sparse: true },
     proveedores: { type: [{ type: String, enum: ['local', 'google'] }], default: [] },
-    rol: { type: String, enum: ['usuario', 'admin'], default: 'usuario' },
+    rol: { type: String, enum: ROLES, default: 'alumno' },
 
-    // Acceso temporal: al crear el usuario vence en 90 días (ACCESS_DAYS).
-    // Los servicios lo fijan explícitamente; este default cubre cualquier otro alta.
-    fecha_expiracion: {
-      type: Date,
-      required: true,
-      default: () => addDays(new Date(), accessDaysFromEnv()),
-    },
+    // Acceso al curso: null hasta la primera compra; cada pago aprobado lo extiende
+    // los días configurados. checkAccess compara la fecha actual con este valor.
+    fecha_expiracion: { type: Date, default: null },
     // Lo pone en false la tarea nocturna cuando la fecha de expiración ya pasó.
     activo: { type: Boolean, default: true },
     fecha_desactivacion: { type: Date, default: null },
@@ -43,6 +44,7 @@ const userSchema = new mongoose.Schema(
 
 // Usado por la tarea nocturna para encontrar usuarios vencidos.
 userSchema.index({ activo: 1, fecha_expiracion: 1 });
+userSchema.index({ rol: 1, creado_en: -1 });
 
 userSchema.methods.toPublic = function toPublic() {
   return {

@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { User } from '../src/models/index.js';
-import { DAY_MS } from '../src/utils/dates.js';
 import { connectTestDb, disconnectTestDb, clearDb, makeApp, registerAndLogin, DEFAULT_USER, getCookie } from './helpers.js';
 
 beforeAll(connectTestDb);
@@ -11,30 +10,39 @@ beforeEach(clearDb);
 describe('registro con email y contraseña', () => {
   const { app } = makeApp();
 
-  it('crea el usuario con fecha_expiracion a 90 días y abre la sesión', async () => {
+  it('crea el usuario como alumno, sin acceso al curso hasta que lo compre, y abre la sesión', async () => {
     const res = await request(app)
       .post('/api/auth/register')
       .send({ ...DEFAULT_USER, email: '  ANA@Example.com ' });
     expect(res.status).toBe(201);
-    expect(res.body.user).toMatchObject({ nombre: 'Ana Pérez', email: 'ana@example.com', proveedores: ['local'], activo: true });
+    expect(res.body.user).toMatchObject({ nombre: 'Ana Pérez', email: 'ana@example.com', proveedores: ['local'], activo: true, rol: 'alumno' });
     expect(res.body.user).not.toHaveProperty('password_hash');
-    expect(res.body.acceso).toMatchObject({ tiene_acceso: true, dias_restantes: 90 });
+    expect(res.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'sin_compra', fecha_expiracion: null });
 
-    const cookie = getCookie(res, 'sacsevi_sesion');
+    const cookie = getCookie(res, 'nexovial_sesion');
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
 
     const user = await User.findOne({ email: 'ana@example.com' }).select('+password_hash');
-    const diff = user.fecha_expiracion.getTime() - user.creado_en.getTime();
-    expect(Math.abs(diff - 90 * DAY_MS)).toBeLessThan(5_000);
+    expect(user.fecha_expiracion).toBeNull();
     expect(user.password_hash).toMatch(/^\$2[aby]\$/);
     expect(user.privacidad.aceptada_en).toBeInstanceOf(Date);
   });
 
-  it('respeta ACCESS_DAYS', async () => {
-    const { app: app30 } = makeApp({ ACCESS_DAYS: '30' });
-    const res = await request(app30).post('/api/auth/register').send(DEFAULT_USER);
-    expect(res.body.acceso.dias_restantes).toBe(30);
+  it('ADMIN_EMAILS da el rol admin al registrarse (primer administrador sin terminal)', async () => {
+    const { app: appAdmin } = makeApp({ ADMIN_EMAILS: 'otra@example.com, Ana@Example.com' });
+    const res = await request(appAdmin).post('/api/auth/register').send(DEFAULT_USER);
+    expect(res.body.user.rol).toBe('admin');
+    expect(res.body.acceso).toMatchObject({ tiene_acceso: true, motivo: 'staff' });
+  });
+
+  it('ADMIN_EMAILS también se aplica a cuentas existentes al usar la sesión', async () => {
+    const { agent } = await registerAndLogin(app);
+    const { app: appAdmin } = makeApp({ ADMIN_EMAILS: DEFAULT_USER.email });
+    const cookie = (await agent.post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password })).headers['set-cookie'];
+    const me = await request(appAdmin).get('/api/auth/me').set('Cookie', cookie);
+    expect(me.body.user.rol).toBe('admin');
+    expect((await User.findOne({ email: DEFAULT_USER.email })).rol).toBe('admin');
   });
 
   it('rechaza un email ya registrado', async () => {
@@ -71,7 +79,7 @@ describe('login, sesión y logout', () => {
 
     const login = await agent.post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password });
     expect(login.status).toBe(200);
-    expect(login.body.acceso.tiene_acceso).toBe(true);
+    expect(login.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'sin_compra' });
 
     const me = await agent.get('/api/auth/me');
     expect(me.body.user.email).toBe(DEFAULT_USER.email);
@@ -97,7 +105,7 @@ describe('login, sesión y logout', () => {
     expect(res.body.error.code).toBe('usar_google');
   });
 
-  it('un usuario vencido puede ingresar, pero sin acceso a los videos', async () => {
+  it('un usuario vencido puede ingresar, pero sin acceso al curso', async () => {
     await request(app).post('/api/auth/register').send(DEFAULT_USER);
     await User.updateOne({ email: DEFAULT_USER.email }, { $set: { fecha_expiracion: new Date(Date.now() - 1000), activo: false } });
     const res = await request(app).post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password });
@@ -106,9 +114,9 @@ describe('login, sesión y logout', () => {
   });
 
   it('una cookie de sesión inválida se ignora y se borra', async () => {
-    const res = await request(app).get('/api/auth/me').set('Cookie', 'sacsevi_sesion=token-falso');
+    const res = await request(app).get('/api/auth/me').set('Cookie', 'nexovial_sesion=token-falso');
     expect(res.body.user).toBeNull();
-    expect(getCookie(res, 'sacsevi_sesion')).toMatch(/Expires=Thu, 01 Jan 1970/);
+    expect(getCookie(res, 'nexovial_sesion')).toMatch(/Expires=Thu, 01 Jan 1970/);
   });
 
   it('la sesión de un usuario eliminado deja de valer', async () => {

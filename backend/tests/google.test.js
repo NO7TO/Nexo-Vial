@@ -63,10 +63,10 @@ describe('Google OAuth con Passport', () => {
     expect(location.searchParams.get('code_challenge_method')).toBe('S256');
     expect(location.searchParams.get('code_challenge')).toBeTruthy();
     expect(state).toHaveLength(32);
-    expect(getCookie(res, 'sacsevi_oauth')).toMatch(/HttpOnly/i);
+    expect(getCookie(res, 'nexovial_oauth')).toMatch(/HttpOnly/i);
   });
 
-  it('callback: crea el usuario con 90 días de acceso, abre sesión y vuelve al panel', async () => {
+  it('callback: crea el usuario (alumno, sin compra todavía), abre sesión y vuelve al panel', async () => {
     const { app, calls } = setup(perfil());
     const agent = request.agent(app);
     const { location, state } = await startFlow(agent);
@@ -74,7 +74,7 @@ describe('Google OAuth con Passport', () => {
     const cb = await agent.get(`/api/auth/google/callback?code=codigo-123&state=${state}`);
     expect(cb.status).toBe(302);
     expect(cb.headers.location).toBe(`${FRONTEND}/app`);
-    expect(getCookie(cb, 'sacsevi_sesion')).toBeTruthy();
+    expect(getCookie(cb, 'nexovial_sesion')).toBeTruthy();
 
     // PKCE: el code_verifier enviado a Google corresponde al code_challenge inicial.
     expect(calls[0].code).toBe('codigo-123');
@@ -82,19 +82,20 @@ describe('Google OAuth con Passport', () => {
     expect(challenge).toBe(location.searchParams.get('code_challenge'));
 
     const me = await agent.get('/api/auth/me');
-    expect(me.body.user).toMatchObject({ nombre: 'Lucía Gómez', email: 'lucia@gmail.com', proveedores: ['google'] });
-    expect(me.body.acceso).toMatchObject({ tiene_acceso: true, dias_restantes: 90 });
+    expect(me.body.user).toMatchObject({ nombre: 'Lucía Gómez', email: 'lucia@gmail.com', proveedores: ['google'], rol: 'alumno' });
+    expect(me.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'sin_compra' });
 
     const user = await User.findOne({ google_id: 'google-123' });
-    expect(Math.abs(user.fecha_expiracion - user.creado_en - 90 * DAY_MS)).toBeLessThan(5_000);
+    expect(user.fecha_expiracion).toBeNull();
   });
 
-  it('un segundo ingreso reutiliza la misma cuenta (no reinicia los 90 días)', async () => {
+  it('un segundo ingreso reutiliza la misma cuenta (no cambia el acceso comprado)', async () => {
     const { app } = setup(perfil());
     const first = request.agent(app);
     const s1 = await startFlow(first);
     await first.get(`/api/auth/google/callback?code=c1&state=${s1.state}`);
-    const original = (await User.findOne({ google_id: 'google-123' })).fecha_expiracion;
+    const original = new Date(Date.now() + 30 * DAY_MS);
+    await User.updateOne({ google_id: 'google-123' }, { $set: { fecha_expiracion: original } });
 
     const second = request.agent(app);
     const s2 = await startFlow(second);

@@ -27,7 +27,7 @@ export function validateObjectId(param = 'id') {
   return (req, _res, next) => {
     const value = req.params[param];
     if (typeof value !== 'string' || !mongoose.isObjectIdOrHexString(value)) {
-      return next(new HttpError(404, 'No encontramos ese video.', { code: 'video_no_encontrado' }));
+      return next(new HttpError(404, 'No encontramos lo que buscabas.', { code: 'no_encontrado' }));
     }
     return next();
   };

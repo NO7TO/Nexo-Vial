@@ -31,7 +31,7 @@ export function createLocalStorage({ mediaDir }) {
       return full;
     },
     async sourceUrl({ baseUrl, video, index, token }) {
-      return `${baseUrl}/api/videos/${String(video._id)}/stream?f=${index}&token=${encodeURIComponent(token)}`;
+      return `${baseUrl}/api/modulos/${String(video._id)}/stream?f=${index}&token=${encodeURIComponent(token)}`;
     },
   };
 }

@@ -13,7 +13,7 @@ const TEN_MINUTES = 10 * 60 * 1000;
  *   verify(req, providedState, callback)         -> 3 argumentos
  */
 export class CookieStateStore {
-  constructor({ secret, secure, sameSite = 'lax', cookieName = 'sacsevi_oauth', maxAgeMs = TEN_MINUTES, domain }) {
+  constructor({ secret, secure, sameSite = 'lax', cookieName = 'nexovial_oauth', maxAgeMs = TEN_MINUTES, domain }) {
     this.key = deriveKey(secret, 'oauth-state-cookie');
     this.cookieName = cookieName;
     this.maxAgeMs = maxAgeMs;

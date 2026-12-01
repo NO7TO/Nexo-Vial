@@ -1,4 +1,5 @@
-// Renueva o extiende el acceso de un usuario (por ejemplo, cuando SACSEVI renueva un cliente).
+// Habilita o extiende el acceso al curso de un usuario sin pasar por el pago (por ejemplo, una beca o un convenio).
+// También se puede hacer desde el panel de admin (Usuarios).
 //   npm run access:extend -- persona@empresa.com          -> +90 días (ACCESS_DAYS)
 //   npm run access:extend -- persona@empresa.com 30       -> +30 días
 // Si el acceso ya venció, los días se cuentan desde hoy; si sigue vigente, se suman al vencimiento actual.
@@ -23,7 +24,7 @@ try {
   if (!user) throw new Error(`No existe un usuario con el email ${email}`);
 
   const now = new Date();
-  const base = user.fecha_expiracion > now ? user.fecha_expiracion : now;
+  const base = user.fecha_expiracion && user.fecha_expiracion > now ? user.fecha_expiracion : now;
   user.fecha_expiracion = addDays(base, dias);
   user.activo = true;
   user.fecha_desactivacion = null;
