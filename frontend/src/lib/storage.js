@@ -1,6 +1,6 @@
 // Marca local (no es un token) que indica que probablemente hay una sesión abierta.
 // Sirve para no consultar /api/auth/me en cada visita anónima a la landing.
-const KEY = 'sacsevi:sesion';
+const KEY = 'nexovial:sesion';
 
 export function hasSessionHint() {
   try {

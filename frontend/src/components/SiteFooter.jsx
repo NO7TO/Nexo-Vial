@@ -15,12 +15,15 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="container site-footer__inner">
         <div className="site-footer__brand">
-          <Logo />
-          <p>{SITE.nombreCompleto}.</p>
+          <Logo variant="white" />
+          <p>{SITE.bajada}. Formación y actualización para instructores de manejo y escuelas de conducir.</p>
+          <p className="site-footer__tagline">{SITE.eslogan}</p>
         </div>
         <nav aria-label="Enlaces del pie" className="site-footer__nav">
-          <Link to="/#servicios">Servicios</Link>
-          <Link to="/#plataforma">Capacitación online</Link>
+          <Link to="/#nosotros">Nosotros</Link>
+          <Link to="/#curso">El curso</Link>
+          <Link to="/#programa">Programa</Link>
+          <Link to="/#contacto">Contacto</Link>
           <Link to="/ingresar">Ingresar</Link>
           <Link to="/privacidad">Política de privacidad</Link>
         </nav>

@@ -35,7 +35,7 @@ const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/sacsevi'),
+  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/nexovial'),
 
   // Secreto maestro: de él se derivan las claves de sesión, de streaming y de la cookie OAuth.
   JWT_SECRET: optionalString,
@@ -45,7 +45,7 @@ const schema = z.object({
   PUBLIC_API_URL: optionalUrl,
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 
-  SESSION_COOKIE_NAME: z.string().default('sacsevi_sesion'),
+  SESSION_COOKIE_NAME: z.string().default('nexovial_sesion'),
   SESSION_DAYS: z.coerce.number().int().positive().default(7),
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   COOKIE_SECURE: optionalString,
@@ -53,7 +53,7 @@ const schema = z.object({
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
 
   ACCESS_DAYS: z.coerce.number().int().positive().default(90),
-  PRIVACY_POLICY_VERSION: z.string().default('2026-10'),
+  PRIVACY_POLICY_VERSION: z.string().default('2026-12'),
 
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
@@ -82,6 +82,28 @@ const schema = z.object({
   STATIC_DIR: optionalString,
   SEED_ON_START: bool(false),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
+
+  // Emails que reciben el rol admin al ingresar (para crear el primer administrador sin terminal).
+  ADMIN_EMAILS: csv,
+
+  // Curso: valores iniciales. Después se cambian desde el panel de admin (Ajustes).
+  CURSO_TITULO: z.string().trim().min(1).max(120).default('Capacitación a instructores de escuelas de conducir'),
+  CURSO_PRECIO: z.coerce.number().min(0).default(0),
+  CURSO_MONEDA: z.enum(['UYU', 'USD']).default('UYU'),
+  // Porcentaje del video que hay que ver para habilitar las preguntas.
+  VIDEO_MINIMO_VISTO: z.coerce.number().int().min(1).max(100).default(90),
+
+  // Bunny Stream (videos de los módulos)
+  BUNNY_LIBRARY_ID: optionalString,
+  BUNNY_API_KEY: optionalString,
+  BUNNY_TOKEN_KEY: optionalString,
+  BUNNY_CDN_HOSTNAME: optionalString,
+  BUNNY_WEBHOOK_SECRET: optionalString,
+
+  // Mercado Pago (Checkout Pro)
+  MP_ACCESS_TOKEN: optionalString,
+  MP_WEBHOOK_SECRET: optionalString,
+  MP_STATEMENT_DESCRIPTOR: z.string().trim().max(22).default('NEXOVIAL'),
 });
 
 /** Carga backend/.env (si existe) sin pisar variables ya definidas en el entorno. */
@@ -139,6 +161,9 @@ export function loadConfig(env = process.env, { warn = (m) => console.warn(`[con
     throw new Error('STORAGE_DRIVER=s3 requiere S3_BUCKET.');
   }
 
+  const bunnyEnabled = Boolean(e.BUNNY_LIBRARY_ID && e.BUNNY_API_KEY);
+  const publicUrl = publicApiUrl ?? frontendUrl;
+
   return Object.freeze({
     env: e.NODE_ENV,
     isProduction,
@@ -193,6 +218,31 @@ export function loadConfig(env = process.env, { warn = (m) => console.warn(`[con
       authMax: e.AUTH_RATE_LIMIT_MAX,
       streamMax: e.STREAM_RATE_LIMIT_MAX,
       redisUrl: e.REDIS_URL,
+    }),
+    adminEmails: Object.freeze(e.ADMIN_EMAILS.map((m) => m.toLowerCase())),
+    publicUrl,
+    curso: Object.freeze({
+      titulo: e.CURSO_TITULO,
+      precio: e.CURSO_PRECIO,
+      moneda: e.CURSO_MONEDA,
+      diasAcceso: e.ACCESS_DAYS,
+      minimoVisto: e.VIDEO_MINIMO_VISTO,
+    }),
+    bunny: Object.freeze({
+      enabled: bunnyEnabled,
+      libraryId: e.BUNNY_LIBRARY_ID,
+      apiKey: e.BUNNY_API_KEY,
+      tokenKey: e.BUNNY_TOKEN_KEY,
+      cdnHostname: e.BUNNY_CDN_HOSTNAME?.replace(/^https?:\/\//, '').replace(/\/+$/, ''),
+      webhookSecret: e.BUNNY_WEBHOOK_SECRET,
+    }),
+    mercadopago: Object.freeze({
+      enabled: Boolean(e.MP_ACCESS_TOKEN),
+      accessToken: e.MP_ACCESS_TOKEN,
+      webhookSecret: e.MP_WEBHOOK_SECRET,
+      testMode: Boolean(e.MP_ACCESS_TOKEN?.startsWith('TEST-')),
+      statementDescriptor: e.MP_STATEMENT_DESCRIPTOR,
+      notificationUrl: `${publicUrl}/api/webhooks/mercadopago`,
     }),
   });
 }

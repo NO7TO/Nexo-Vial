@@ -13,8 +13,8 @@ Medido el 15/10/2026 con Lighthouse 13.5 sobre el build de producción servido c
 Objetivo del proyecto: 90+. Volvé a medir con el dominio real después de desplegar:
 
 ```bash
-npx lighthouse https://sacsevi.com --view                 # móvil
-npx lighthouse https://sacsevi.com --preset=desktop --view
+npx lighthouse https://tu-dominio.com --view                 # móvil
+npx lighthouse https://tu-dominio.com --preset=desktop --view
 ```
 
 ## Qué lo hace rápido

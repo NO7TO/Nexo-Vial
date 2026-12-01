@@ -5,7 +5,7 @@ import '../styles/app.css';
 export default function NotFound() {
   return (
     <>
-      <title>Página no encontrada · SACSEVI</title>
+      <title>Página no encontrada · Nexo Vial</title>
       <div className="app-page">
         <div className="container narrow not-found">
           <LogoMark size={72} />
@@ -16,7 +16,7 @@ export default function NotFound() {
               Ir al inicio
             </Link>
             <Link className="btn btn--outline" to="/app">
-              Mis videos
+              Mi curso
             </Link>
           </div>
         </div>

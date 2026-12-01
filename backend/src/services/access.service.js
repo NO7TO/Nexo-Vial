@@ -1,47 +1,37 @@
-// Reglas de acceso temporal. Son funciones puras (sin base de datos) para poder testearlas fácilmente.
+// Reglas de acceso al curso. Son funciones puras (sin base de datos) para poder testearlas fácilmente.
 import { daysUntil } from '../utils/dates.js';
+import { isStaff } from '../models/User.js';
 
 export const MOTIVO = Object.freeze({
   ACTIVO: 'acceso_activo',
+  STAFF: 'staff',
+  SIN_COMPRA: 'sin_compra',
   EXPIRADO: 'acceso_expirado',
   INACTIVO: 'usuario_inactivo',
-  PERMISO_REQUERIDO: 'permiso_requerido',
-  PERMISO_VENCIDO: 'permiso_vencido',
 });
 
 /**
- * checkAccess: el usuario tiene acceso si la fecha actual es anterior a su fecha_expiracion
- * y su cuenta está activa. Los administradores no vencen.
+ * checkAccess: un alumno tiene acceso si compró el curso, la fecha actual es anterior a su
+ * fecha_expiracion y su cuenta está activa. Instructores y administradores siempre tienen acceso.
  */
 export function checkUserAccess(user, now = new Date()) {
-  const fechaExpiracion = new Date(user.fecha_expiracion);
-  const vigente = now.getTime() < fechaExpiracion.getTime();
+  const rol = user.rol ?? 'alumno';
+  const fecha = user.fecha_expiracion ? new Date(user.fecha_expiracion) : null;
+  const vigente = Boolean(fecha) && now.getTime() < fecha.getTime();
   const base = {
     tiene_acceso: false,
     motivo: MOTIVO.ACTIVO,
-    fecha_expiracion: fechaExpiracion.toISOString(),
-    dias_restantes: vigente ? daysUntil(fechaExpiracion, now) : 0,
+    fecha_expiracion: fecha ? fecha.toISOString() : null,
+    dias_restantes: vigente ? daysUntil(fecha, now) : 0,
     activo: Boolean(user.activo),
-    rol: user.rol ?? 'usuario',
+    rol,
     verificado_en: now.toISOString(),
   };
 
-  if (user.rol === 'admin') return { ...base, tiene_acceso: true };
+  if (isStaff(user)) return { ...base, tiene_acceso: true, motivo: MOTIVO.STAFF };
+  if (!fecha) return { ...base, motivo: user.activo ? MOTIVO.SIN_COMPRA : MOTIVO.INACTIVO };
+  // Primero el vencimiento: la tarea nocturna desactiva a los vencidos y el motivo útil es «expirado».
   if (!vigente) return { ...base, motivo: MOTIVO.EXPIRADO };
   if (!user.activo) return { ...base, motivo: MOTIVO.INACTIVO };
   return { ...base, tiene_acceso: true };
-}
-
-/** Acceso a un video puntual: acceso general vigente + permiso explícito si el video es restringido. */
-export function checkVideoAccess({ user, video, permiso = null, now = new Date() }) {
-  const acceso = checkUserAccess(user, now);
-  const result = { video_id: String(video._id ?? video.id), ...acceso };
-
-  if (!acceso.tiene_acceso || acceso.rol === 'admin' || video.acceso !== 'restringido') return result;
-
-  if (!permiso) return { ...result, tiene_acceso: false, motivo: MOTIVO.PERMISO_REQUERIDO };
-  if (permiso.expira_en && now.getTime() >= new Date(permiso.expira_en).getTime()) {
-    return { ...result, tiene_acceso: false, motivo: MOTIVO.PERMISO_VENCIDO };
-  }
-  return result;
 }

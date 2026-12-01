@@ -1,8 +1,8 @@
 {
-  "name": "sacsevi-videos-api",
+  "name": "nexovial-api",
   "version": "1.0.0",
   "private": true,
-  "description": "API de la plataforma de videos de SACSEVI: registro y login (email y Google OAuth), acceso temporal de 90 días y streaming protegido.",
+  "description": "API de Nexo Vial: registro y login (email y Google), roles, curso por módulos con evaluaciones, videos en Bunny Stream y pagos con Mercado Pago.",
   "type": "module",
   "main": "src/server.js",
   "engines": {
@@ -15,12 +15,13 @@
     "test:watch": "vitest",
     "seed": "node src/scripts/seed.js",
     "seed:demo": "node src/scripts/seed.js --demo",
+    "curso:importar": "node src/scripts/import-content.js",
     "job:expire": "node src/jobs/run-expire.js",
     "access:extend": "node src/scripts/extend-access.js",
-    "access:grant": "node src/scripts/grant-permission.js",
     "media:add": "node src/scripts/add-video.js",
     "media:check": "node src/scripts/check-media.js",
-    "media:samples": "node src/scripts/generate-samples.js"
+    "media:samples": "node src/scripts/generate-samples.js",
+    "user:role": "node src/scripts/set-role.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",

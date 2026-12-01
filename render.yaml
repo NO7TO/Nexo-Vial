@@ -1,12 +1,13 @@
 # Blueprint de Render (https://render.com/docs/blueprint-spec)
-# Crea la API, la tarea nocturna de expiración y el sitio estático del frontend.
+# Crea la API, la tarea nocturna de vencimientos y el sitio estático (sitio y API en servicios separados).
+# Para un solo servicio (lo más simple) ver «Probar antes de publicar» en docs/despliegue.md.
 # Los valores con `sync: false` se completan en el panel de Render al crear el Blueprint.
 # Guía paso a paso: docs/despliegue.md
 services:
   # --- API (Node.js + Express) ---
   - type: web
     runtime: node
-    name: sacsevi-api
+    name: nexovial-api
     rootDir: backend
     region: virginia # usá la misma región que tu cluster de MongoDB Atlas
     plan: starter
@@ -14,7 +15,7 @@ services:
     startCommand: npm start
     healthCheckPath: /api/health
     # domains:
-    #   - api.sacsevi.com
+    #   - api.tu-dominio.com
     envVars:
       - key: NODE_VERSION
         value: '24'
@@ -24,38 +25,45 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: FRONTEND_URL # ej. https://sacsevi.com
+      - key: FRONTEND_URL # ej. https://tu-dominio.com
         sync: false
-      - key: PUBLIC_API_URL # ej. https://api.sacsevi.com
+      - key: PUBLIC_API_URL # ej. https://api.tu-dominio.com
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
-      - key: GOOGLE_CALLBACK_URL # ej. https://api.sacsevi.com/api/auth/google/callback
+      - key: GOOGLE_CALLBACK_URL # ej. https://api.tu-dominio.com/api/auth/google/callback
         sync: false
+      - key: ADMIN_EMAILS # emails que entran como administradores
+        sync: false
+      # Videos (docs/videos.md) y pagos (docs/pagos.md)
+      - key: BUNNY_LIBRARY_ID
+        sync: false
+      - key: BUNNY_API_KEY
+        sync: false
+      - key: BUNNY_TOKEN_KEY
+        sync: false
+      - key: BUNNY_CDN_HOSTNAME
+        sync: false
+      - key: BUNNY_WEBHOOK_SECRET
+        sync: false
+      - key: MP_ACCESS_TOKEN
+        sync: false
+      - key: MP_WEBHOOK_SECRET
+        sync: false
+      - key: SEED_ON_START # carga el contenido del curso si la base no tiene módulos
+        value: 'true'
       - key: TRUST_PROXY
         value: '1'
       # La tarea nocturna corre como Cron Job aparte (abajo), no dentro de cada instancia.
       - key: ENABLE_CRON
         value: 'false'
-      - key: STORAGE_DRIVER
-        value: s3
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_REGION # Cloudflare R2: auto
-        sync: false
-      - key: S3_ENDPOINT # Cloudflare R2: https://<account-id>.r2.cloudflarestorage.com
-        sync: false
-      - key: AWS_ACCESS_KEY_ID
-        sync: false
-      - key: AWS_SECRET_ACCESS_KEY
-        sync: false
       # Con más de una instancia, descomentá el Key Value de abajo y esta variable:
       # - key: REDIS_URL
       #   fromService:
       #     type: keyvalue
-      #     name: sacsevi-ratelimit
+      #     name: nexovial-ratelimit
       #     property: connectionString
     # Escalado horizontal automático (requiere workspace Pro o superior):
     # scaling:
@@ -68,7 +76,7 @@ services:
   # Render interpreta el horario en UTC: 06:00 UTC = 03:00 en Montevideo (UTC-3).
   - type: cron
     runtime: node
-    name: sacsevi-expirar-usuarios
+    name: nexovial-expirar-usuarios
     rootDir: backend
     region: virginia
     plan: starter
@@ -85,7 +93,7 @@ services:
       - key: JWT_SECRET
         fromService:
           type: web
-          name: sacsevi-api
+          name: nexovial-api
           envVarKey: JWT_SECRET
       - key: PURGE_AFTER_DAYS
         value: '0'
@@ -93,20 +101,18 @@ services:
   # --- Frontend (sitio estático; alternativa a Netlify/Vercel) ---
   - type: web
     runtime: static
-    name: sacsevi-web
+    name: nexovial-web
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: frontend/dist
     # domains:
-    #   - sacsevi.com
+    #   - tu-dominio.com
     envVars:
       - key: NODE_VERSION
         value: '24'
-      - key: VITE_API_URL # ej. https://api.sacsevi.com/api
+      - key: VITE_API_URL # ej. https://api.tu-dominio.com/api
         sync: false
-      - key: VITE_SITE_URL # ej. https://sacsevi.com
-        sync: false
-      - key: VITE_MEDIA_ORIGINS # ej. https://<account-id>.r2.cloudflarestorage.com
+      - key: VITE_SITE_URL # ej. https://tu-dominio.com
         sync: false
     routes:
       - type: rewrite
@@ -131,7 +137,7 @@ services:
 
   # --- Redis compartido para el rate limit (solo con varias instancias de la API) ---
   # - type: keyvalue
-  #   name: sacsevi-ratelimit
+  #   name: nexovial-ratelimit
   #   plan: starter
   #   ipAllowList: []
   #   maxmemoryPolicy: allkeys-lru

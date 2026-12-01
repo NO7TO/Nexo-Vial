@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 /** Deriva una clave independiente por propósito a partir del secreto maestro (HKDF-SHA256). */
 export function deriveKey(secret, purpose) {
-  return Buffer.from(crypto.hkdfSync('sha256', secret, 'sacsevi', purpose, 32));
+  return Buffer.from(crypto.hkdfSync('sha256', secret, 'nexovial', purpose, 32));
 }
 
 /** Cifra y autentica (AES-256-GCM) un objeto pequeño para guardarlo en una cookie. */

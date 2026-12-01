@@ -1,44 +1,61 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { AccessBanner } from '../components/AccessBanner.jsx';
+import { MemoryRouter } from 'react-router';
+import { AccessCard } from '../components/AccessCard.jsx';
 import { GoogleButton } from '../components/GoogleButton.jsx';
-import { formatDuration, pluralDias, firstName } from '../lib/format.js';
+import { formatDuration, formatMoney, pluralDias, firstName } from '../lib/format.js';
 import { safeNext } from '../auth/RequireAuth.jsx';
 
 const enDias = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
+const curso = { titulo: 'Curso', precio: 2490, moneda: 'UYU', dias_acceso: 90, pagos_habilitados: true };
+const renderCard = (props) => render(<AccessCard {...props} />, { wrapper: MemoryRouter });
 
-describe('AccessBanner', () => {
-  it('acceso activo: muestra la fecha de vencimiento y los días restantes', () => {
-    render(<AccessBanner acceso={{ tiene_acceso: true, dias_restantes: 90, fecha_expiracion: '2027-01-13T15:00:00Z', rol: 'usuario' }} />);
-    expect(screen.getByText('Acceso activo')).toBeInTheDocument();
-    expect(screen.getByText(/13 de enero de 2027/)).toBeInTheDocument();
-    expect(screen.getByText(/quedan 90 días/)).toBeInTheDocument();
+describe('AccessCard', () => {
+  it('sin compra: muestra el precio y el botón de Mercado Pago', () => {
+    renderCard({ acceso: { tiene_acceso: false, motivo: 'sin_compra', dias_restantes: 0 }, curso });
+    expect(screen.getByRole('heading', { name: 'Comprá el curso para empezar' })).toBeInTheDocument();
+    expect(screen.getByText(/2\.490/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Comprar con Mercado Pago/ })).toBeInTheDocument();
+    expect(screen.getByText(/90 días de acceso/)).toBeInTheDocument();
   });
 
-  it('avisa cuando faltan 7 días o menos', () => {
-    render(<AccessBanner acceso={{ tiene_acceso: true, dias_restantes: 3, fecha_expiracion: enDias(3), rol: 'usuario' }} />);
+  it('sin pagos configurados: ofrece escribir en lugar de pagar', () => {
+    renderCard({ acceso: { tiene_acceso: false, motivo: 'sin_compra' }, curso: { ...curso, pagos_habilitados: false } });
+    expect(screen.queryByRole('button', { name: /Mercado Pago/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Escribinos para comprar/ })).toHaveAttribute('href', expect.stringMatching(/^mailto:/));
+  });
+
+  it('acceso vencido: invita a renovar y aclara que el avance se conserva', () => {
+    renderCard({ acceso: { tiene_acceso: false, motivo: 'acceso_expirado', fecha_expiracion: '2026-10-05T12:00:00Z' }, curso });
+    expect(screen.getByRole('heading', { name: /Renová tu acceso/ })).toBeInTheDocument();
+    expect(screen.getByText(/5 de octubre de 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu avance queda guardado/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Renovar con Mercado Pago/ })).toBeInTheDocument();
+  });
+
+  it('acceso vigente: muestra hasta cuándo', () => {
+    renderCard({
+      acceso: { tiene_acceso: true, motivo: 'acceso_activo', dias_restantes: 60, fecha_expiracion: '2027-01-30T15:00:00Z' },
+      curso,
+    });
+    expect(screen.getByText(/30 de enero de 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/60 días/)).toBeInTheDocument();
+  });
+
+  it('avisa cuando faltan 7 días o menos y ofrece renovar', () => {
+    renderCard({ acceso: { tiene_acceso: true, motivo: 'acceso_activo', dias_restantes: 3, fecha_expiracion: enDias(3) }, curso });
     expect(screen.getByText('Tu acceso vence en 3 días')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pedir renovación' })).toHaveAttribute('href', expect.stringMatching(/^mailto:/));
+    expect(screen.getByRole('button', { name: /Renovar/ })).toBeInTheDocument();
   });
 
-  it('avisa cuando vence en menos de 24 horas', () => {
-    render(<AccessBanner acceso={{ tiene_acceso: true, dias_restantes: 1, fecha_expiracion: enDias(0.2), rol: 'usuario' }} />);
-    expect(screen.getByText('Tu acceso vence en menos de 24 horas')).toBeInTheDocument();
-  });
-
-  it('acceso vencido: mensaje de error con opción de renovar', () => {
-    render(
-      <AccessBanner
-        acceso={{ tiene_acceso: false, motivo: 'acceso_expirado', dias_restantes: 0, fecha_expiracion: '2026-10-05T12:00:00Z' }}
-      />,
-    );
-    expect(screen.getByRole('alert')).toHaveTextContent('Tu acceso a los videos venció');
-    expect(screen.getByRole('alert')).toHaveTextContent('5 de octubre de 2026');
-    expect(screen.getByRole('link', { name: 'Solicitar renovación' })).toBeInTheDocument();
+  it('staff: explica que ve todo y enlaza al panel', () => {
+    renderCard({ acceso: { tiene_acceso: true, motivo: 'staff', rol: 'instructor' }, curso });
+    expect(screen.getByText('Acceso de instructor')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'panel' })).toHaveAttribute('href', '/panel');
   });
 
   it('cuenta desactivada', () => {
-    render(<AccessBanner acceso={{ tiene_acceso: false, motivo: 'usuario_inactivo', fecha_expiracion: enDias(10) }} />);
+    renderCard({ acceso: { tiene_acceso: false, motivo: 'usuario_inactivo' }, curso });
     expect(screen.getByRole('alert')).toHaveTextContent('Tu cuenta está desactivada');
   });
 });
@@ -53,16 +70,20 @@ describe('GoogleButton', () => {
 });
 
 describe('utilidades', () => {
-  it('formatea duraciones y plurales', () => {
+  it('formatea duraciones, plurales y montos', () => {
     expect(formatDuration(20)).toBe('0:20');
     expect(formatDuration(3725)).toBe('1:02:05');
     expect(pluralDias(1)).toBe('1 día');
     expect(pluralDias(90)).toBe('90 días');
     expect(firstName('  Ana María Pérez ')).toBe('Ana');
+    expect(formatMoney(2490, 'UYU')).toMatch(/2\.490/);
+    expect(formatMoney(49, 'USD')).toMatch(/49/);
   });
 
-  it('solo permite redirigir a rutas internas del panel', () => {
-    expect(safeNext('/app/videos/1')).toBe('/app/videos/1');
+  it('solo permite redirigir a rutas internas del curso o del panel', () => {
+    expect(safeNext('/app/modulos/1')).toBe('/app/modulos/1');
+    expect(safeNext('/app/pago?pago=abc')).toBe('/app/pago?pago=abc');
+    expect(safeNext('/panel/modulos')).toBe('/panel/modulos');
     expect(safeNext('https://evil.example')).toBe('/app');
     expect(safeNext('//evil.example')).toBe('/app');
     expect(safeNext(null)).toBe('/app');

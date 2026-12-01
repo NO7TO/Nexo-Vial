@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { User, Permission } from '../src/models/index.js';
-import { connectTestDb, disconnectTestDb, clearDb, makeApp, registerAndLogin, createVideo, FRONTEND, DEFAULT_USER } from './helpers.js';
+import { User, Progreso, Pago } from '../src/models/index.js';
+import { connectTestDb, disconnectTestDb, clearDb, makeApp, registerAndLogin, createModulo, FRONTEND, DEFAULT_USER } from './helpers.js';
 
 beforeAll(connectTestDb);
 afterAll(disconnectTestDb);
@@ -14,8 +14,10 @@ describe('derechos RGPD: /api/account', () => {
     const { agent } = await registerAndLogin(app);
     const res = await agent.get('/api/account/export');
     expect(res.status).toBe(200);
-    expect(res.headers['content-disposition']).toMatch(/attachment; filename="sacsevi-mis-datos.json"/);
-    expect(res.body.usuario).toMatchObject({ email: DEFAULT_USER.email, nombre: DEFAULT_USER.nombre });
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="nexovial-mis-datos.json"/);
+    expect(res.body.usuario).toMatchObject({ email: DEFAULT_USER.email, nombre: DEFAULT_USER.nombre, rol: 'alumno' });
+    expect(res.body).toHaveProperty('avance');
+    expect(res.body).toHaveProperty('pagos');
     expect(JSON.stringify(res.body)).not.toMatch(/password_hash|\$2[aby]\$/);
   });
 
@@ -25,16 +27,26 @@ describe('derechos RGPD: /api/account', () => {
     expect(res.body.user.nombre).toBe('Ana María Pérez');
   });
 
-  it('elimina la cuenta solo con confirmación explícita', async () => {
-    const v = await createVideo({ acceso: 'restringido' });
+  it('elimina la cuenta solo con confirmación explícita (borra el avance y deja los pagos sin datos personales)', async () => {
+    const modulo = await createModulo();
     const { agent, user } = await registerAndLogin(app);
-    await Permission.create({ usuario: user._id, video: v._id });
+    await Progreso.create({ usuario: user._id, modulo: modulo._id });
+    await Pago.create({
+      usuario: user._id,
+      email: user.email,
+      concepto: 'Curso',
+      monto: 2490,
+      moneda: 'UYU',
+      dias_acceso: 90,
+      estado: 'aprobado',
+    });
 
     expect((await agent.delete('/api/account').send({})).status).toBe(400);
     const res = await agent.delete('/api/account').send({ confirmacion: 'ELIMINAR' });
     expect(res.status).toBe(204);
     expect(await User.countDocuments()).toBe(0);
-    expect(await Permission.countDocuments()).toBe(0);
+    expect(await Progreso.countDocuments()).toBe(0);
+    expect(await Pago.findOne().lean()).toMatchObject({ usuario: null, email: null, monto: 2490 });
     expect((await agent.get('/api/auth/me')).body.user).toBeNull();
   });
 
@@ -44,13 +56,15 @@ describe('derechos RGPD: /api/account', () => {
 });
 
 describe('seguridad HTTP', () => {
-  const { app } = makeApp({ CORS_ORIGINS: 'https://www.sacsevi.com' });
+  const { app } = makeApp({ CORS_ORIGINS: 'https://www.nexovial.com' });
 
   it('cabeceras de helmet', async () => {
     const res = await request(app).get('/api/health');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['strict-transport-security']).toBeDefined();
-    expect(res.headers['content-security-policy']).toBeDefined();
+    const csp = res.headers['content-security-policy'];
+    expect(csp).toMatch(/frame-src https:\/\/player\.mediadelivery\.net/);
+    expect(csp).toMatch(/connect-src 'self' https:\/\/video\.bunnycdn\.com/);
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
 
@@ -59,8 +73,8 @@ describe('seguridad HTTP', () => {
     expect(ok.headers['access-control-allow-origin']).toBe(FRONTEND);
     expect(ok.headers['access-control-allow-credentials']).toBe('true');
 
-    const extra = await request(app).get('/api/auth/me').set('Origin', 'https://www.sacsevi.com');
-    expect(extra.headers['access-control-allow-origin']).toBe('https://www.sacsevi.com');
+    const extra = await request(app).get('/api/auth/me').set('Origin', 'https://www.nexovial.com');
+    expect(extra.headers['access-control-allow-origin']).toBe('https://www.nexovial.com');
 
     const evil = await request(app)
       .options('/api/auth/login')

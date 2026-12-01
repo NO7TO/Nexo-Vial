@@ -15,7 +15,7 @@ services:
     restart: unless-stopped
     env_file: ./backend/.env
     environment:
-      MONGODB_URI: mongodb://mongo:27017/sacsevi
+      MONGODB_URI: mongodb://mongo:27017/nexovial
       NODE_ENV: production
       COOKIE_SECURE: 'false' # solo para probar en http://localhost
     ports:

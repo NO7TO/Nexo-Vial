@@ -1,140 +1,572 @@
 [
   {
-    "slug": "seguridad-vial-en-contexto",
-    "titulo": "Seguridad vial en contexto",
-    "descripcion": "Por qué la siniestralidad vial es un problema de seguridad para las organizaciones y cómo afecta a las personas, a los bienes y a la cadena productiva.",
-    "modulo": "Módulo 1 · Introducción",
+    "slug": "el-alumno-como-protagonista",
     "orden": 1,
-    "duracion_segundos": 20,
-    "miniatura": "seguridad-vial-en-contexto.jpg",
-    "fuentes": [
+    "seccion": "El alumno",
+    "titulo": "El alumno como protagonista",
+    "descripcion": "Del primer contacto al examen: la entrevista inicial, el plan personalizado y por qué el permiso de conducir es parte del proceso, no el objetivo.",
+    "video": {
+      "proveedor": "local",
+      "estado": "listo",
+      "duracion_segundos": 20,
+      "miniatura": "el-alumno-como-protagonista.jpg",
+      "fuentes": [
+        {
+          "archivo": "el-alumno-como-protagonista.mp4",
+          "tipo": "video/mp4",
+          "codecs": "avc1.640029, mp4a.40.2"
+        },
+        {
+          "archivo": "el-alumno-como-protagonista.webm",
+          "tipo": "video/webm",
+          "codecs": "vp9, opus"
+        }
+      ]
+    },
+    "preguntas": [
       {
-        "archivo": "seguridad-vial-en-contexto.mp4",
-        "tipo": "video/mp4",
-        "codecs": "avc1.640029, mp4a.40.2"
+        "enunciado": "¿Cuál es el objetivo primordial de la formación del alumno?",
+        "opciones": [
+          {
+            "texto": "Aprobar el examen para obtener el permiso lo antes posible",
+            "correcta": false
+          },
+          {
+            "texto": "Formar conductores seguros y eficientes; el examen es parte del proceso",
+            "correcta": true
+          },
+          {
+            "texto": "Completar la cantidad mínima de clases",
+            "correcta": false
+          },
+          {
+            "texto": "Aprender la teoría sin necesidad de práctica",
+            "correcta": false
+          }
+        ],
+        "explicacion": "La meta es una base muy fuerte en la materia de conducir. El examen u obtención del permiso es parte del proceso, no el objetivo."
       },
       {
-        "archivo": "seguridad-vial-en-contexto.webm",
-        "tipo": "video/webm",
-        "codecs": "vp9, opus"
+        "enunciado": "¿Para qué se usa la entrevista inicial?",
+        "opciones": [
+          {
+            "texto": "Para armar un plan personalizado y adecuado a cada persona",
+            "correcta": true
+          },
+          {
+            "texto": "Solo para completar datos administrativos",
+            "correcta": false
+          },
+          {
+            "texto": "Para decidir con qué vehículo va a rendir",
+            "correcta": false
+          },
+          {
+            "texto": "Para cobrar el curso por adelantado",
+            "correcta": false
+          }
+        ],
+        "explicacion": "Con lo que surge de la entrevista se arma un plan que contempla horarios, cantidad de clases por semana y el perfil de cada alumno."
+      },
+      {
+        "enunciado": "¿Cuándo debe leer o ver el alumno el soporte teórico?",
+        "opciones": [
+          {
+            "texto": "Después de rendir el examen",
+            "correcta": false
+          },
+          {
+            "texto": "Solo si lo pide",
+            "correcta": false
+          },
+          {
+            "texto": "Antes de comenzar la parte práctica",
+            "correcta": true
+          },
+          {
+            "texto": "Durante la práctica en la vía",
+            "correcta": false
+          }
+        ],
+        "explicacion": "El soporte teórico (PDF, videos o papel) debe leerse o verse obligatoriamente antes de comenzar la práctica."
       }
     ],
-    "acceso": "general",
+    "minimo_aprobacion": 100,
     "publicado": true
   },
   {
-    "slug": "manejo-preventivo",
-    "titulo": "Manejo preventivo: estrategias, conocimiento y actitud",
-    "descripcion": "Qué significa conducir de manera preventiva: anticipar los errores propios y de los demás usuarios de la vía, con especial atención a peatones y ciclistas.",
-    "modulo": "Módulo 2 · Manejo preventivo",
+    "slug": "estres-y-aprendizaje",
     "orden": 2,
-    "duracion_segundos": 20,
-    "miniatura": "manejo-preventivo.jpg",
-    "fuentes": [
+    "seccion": "Psicología del aprendizaje",
+    "titulo": "Estrés y aprendizaje: la ley de Yerkes-Dodson",
+    "descripcion": "Cómo influye el nivel de activación en el rendimiento al volante, la diferencia entre eustrés y distrés, y qué hacer para que el alumno aprenda en su punto óptimo.",
+    "video": {
+      "proveedor": "local",
+      "estado": "listo",
+      "duracion_segundos": 20,
+      "miniatura": "estres-y-aprendizaje.jpg",
+      "fuentes": [
+        {
+          "archivo": "estres-y-aprendizaje.mp4",
+          "tipo": "video/mp4",
+          "codecs": "avc1.640029, mp4a.40.2"
+        },
+        {
+          "archivo": "estres-y-aprendizaje.webm",
+          "tipo": "video/webm",
+          "codecs": "vp9, opus"
+        }
+      ]
+    },
+    "preguntas": [
       {
-        "archivo": "manejo-preventivo.mp4",
-        "tipo": "video/mp4",
-        "codecs": "avc1.640029, mp4a.40.2"
+        "enunciado": "¿Qué relaciona la ley de Yerkes-Dodson?",
+        "opciones": [
+          {
+            "texto": "La velocidad y la distancia de frenado",
+            "correcta": false
+          },
+          {
+            "texto": "El nivel de activación (estrés, ansiedad o alerta) y el rendimiento en una tarea",
+            "correcta": true
+          },
+          {
+            "texto": "La edad y la experiencia del conductor",
+            "correcta": false
+          },
+          {
+            "texto": "Las horas de práctica y el resultado del examen",
+            "correcta": false
+          }
+        ],
+        "explicacion": "También se la conoce como el modelo de la U invertida: el rendimiento depende del nivel de activación."
       },
       {
-        "archivo": "manejo-preventivo.webm",
-        "tipo": "video/webm",
-        "codecs": "vp9, opus"
+        "enunciado": "Según el modelo de la U invertida, ¿cuándo se rinde mejor?",
+        "opciones": [
+          {
+            "texto": "Con el menor estrés posible",
+            "correcta": false
+          },
+          {
+            "texto": "Con el mayor estrés posible",
+            "correcta": false
+          },
+          {
+            "texto": "Con un nivel de activación intermedio u óptimo",
+            "correcta": true
+          },
+          {
+            "texto": "El nivel de estrés no influye",
+            "correcta": false
+          }
+        ],
+        "explicacion": "Poca activación lleva a la inactividad y demasiada, a la ansiedad y al agotamiento. El mejor rendimiento está en el medio."
+      },
+      {
+        "enunciado": "¿Qué caracteriza al eustrés?",
+        "opciones": [
+          {
+            "texto": "Es una demanda que siempre desgasta y enferma",
+            "correcta": false
+          },
+          {
+            "texto": "Se vive como un desafío estimulante y manejable",
+            "correcta": true
+          },
+          {
+            "texto": "Es lo mismo que el distrés",
+            "correcta": false
+          },
+          {
+            "texto": "Aparece solo después de un siniestro",
+            "correcta": false
+          }
+        ],
+        "explicacion": "El eustrés moviliza la atención y el esfuerzo. El distrés se vive como una demanda desagradable o difícil de afrontar."
       }
     ],
-    "acceso": "general",
+    "minimo_aprobacion": 100,
     "publicado": true
   },
   {
-    "slug": "conocer-advertir-prever",
-    "titulo": "Conocer, advertir y prever el riesgo",
-    "descripcion": "Cómo reconocer a tiempo los factores de riesgo —velocidad inadecuada, maniobras indebidas, entorno— para evaluarlos y corregirlos.",
-    "modulo": "Módulo 3 · El método",
+    "slug": "tipos-de-conductores",
     "orden": 3,
-    "duracion_segundos": 20,
-    "miniatura": "conocer-advertir-prever.jpg",
-    "fuentes": [
+    "seccion": "Psicología del aprendizaje",
+    "titulo": "Tipos de conductores según su perfil",
+    "descripcion": "Agresivo, ansioso, temerario, distraído y prudente: cómo reconocer cada perfil en clase y adaptar la enseñanza para llevar al alumno hacia una conducción preventiva.",
+    "video": {
+      "proveedor": "local",
+      "estado": "listo",
+      "duracion_segundos": 20,
+      "miniatura": "tipos-de-conductores.jpg",
+      "fuentes": [
+        {
+          "archivo": "tipos-de-conductores.mp4",
+          "tipo": "video/mp4",
+          "codecs": "avc1.640029, mp4a.40.2"
+        },
+        {
+          "archivo": "tipos-de-conductores.webm",
+          "tipo": "video/webm",
+          "codecs": "vp9, opus"
+        }
+      ]
+    },
+    "preguntas": [
       {
-        "archivo": "conocer-advertir-prever.mp4",
-        "tipo": "video/mp4",
-        "codecs": "avc1.640029, mp4a.40.2"
+        "enunciado": "¿Qué caracteriza al conductor prudente o cauteloso?",
+        "opciones": [
+          {
+            "texto": "Prioriza la conducción preventiva y mantiene la calma ante imprevistos",
+            "correcta": true
+          },
+          {
+            "texto": "Asume riesgos por exceso de confianza",
+            "correcta": false
+          },
+          {
+            "texto": "Abusa de la bocina y acelera de forma impulsiva",
+            "correcta": false
+          },
+          {
+            "texto": "Usa el celular mientras conduce",
+            "correcta": false
+          }
+        ],
+        "explicacion": "Es el perfil al que apuntamos: respeta las señales, anticipa y mantiene la calma."
       },
       {
-        "archivo": "conocer-advertir-prever.webm",
-        "tipo": "video/webm",
-        "codecs": "vp9, opus"
+        "enunciado": "Un alumno con tensión muscular y miedo, que duda ante cada maniobra, muestra un perfil…",
+        "opciones": [
+          {
+            "texto": "Temerario",
+            "correcta": false
+          },
+          {
+            "texto": "Ansioso o nervioso",
+            "correcta": true
+          },
+          {
+            "texto": "Agresivo",
+            "correcta": false
+          },
+          {
+            "texto": "Distraído",
+            "correcta": false
+          }
+        ],
+        "explicacion": "El conductor ansioso presenta tensión y miedo, lo que puede volverlo titubeante o propenso a errores bajo presión."
+      },
+      {
+        "enunciado": "¿Qué perfil viola las normas con frecuencia y busca sensaciones?",
+        "opciones": [
+          {
+            "texto": "Distraído",
+            "correcta": false
+          },
+          {
+            "texto": "Prudente",
+            "correcta": false
+          },
+          {
+            "texto": "Temerario",
+            "correcta": true
+          },
+          {
+            "texto": "Ansioso",
+            "correcta": false
+          }
+        ],
+        "explicacion": "El temerario asume riesgos elevados por exceso de confianza o deseo de adrenalina."
       }
     ],
-    "acceso": "general",
+    "minimo_aprobacion": 100,
     "publicado": true
   },
   {
-    "slug": "normativa-y-emergencias",
-    "titulo": "Normativa y tácticas de emergencia",
-    "descripcion": "Las reglas de tránsito y las técnicas de emergencia como base de una conducción segura y de buenas decisiones.",
-    "modulo": "Módulo 4 · El método",
+    "slug": "preconduccion-y-mantenimiento",
     "orden": 4,
-    "duracion_segundos": 20,
-    "miniatura": "normativa-y-emergencias.jpg",
-    "fuentes": [
+    "seccion": "El vehículo",
+    "titulo": "Preconducción y mantenimiento",
+    "descripcion": "Inspección exterior, chequeo de luces y fluidos, postura, espejos y cinto de seguridad: todo lo que se revisa antes de iniciar la marcha.",
+    "video": {
+      "proveedor": "local",
+      "estado": "listo",
+      "duracion_segundos": 20,
+      "miniatura": "preconduccion-y-mantenimiento.jpg",
+      "fuentes": [
+        {
+          "archivo": "preconduccion-y-mantenimiento.mp4",
+          "tipo": "video/mp4",
+          "codecs": "avc1.640029, mp4a.40.2"
+        },
+        {
+          "archivo": "preconduccion-y-mantenimiento.webm",
+          "tipo": "video/webm",
+          "codecs": "vp9, opus"
+        }
+      ]
+    },
+    "preguntas": [
       {
-        "archivo": "normativa-y-emergencias.mp4",
-        "tipo": "video/mp4",
-        "codecs": "avc1.640029, mp4a.40.2"
+        "enunciado": "¿Qué se ajusta antes de iniciar la marcha?",
+        "opciones": [
+          {
+            "texto": "La postura en el asiento, los espejos y el cinto de seguridad",
+            "correcta": true
+          },
+          {
+            "texto": "Nada: se ajusta en movimiento",
+            "correcta": false
+          },
+          {
+            "texto": "Solo los espejos",
+            "correcta": false
+          },
+          {
+            "texto": "Solo la radio y el aire acondicionado",
+            "correcta": false
+          }
+        ],
+        "explicacion": "La preconducción incluye postura, ajuste de espejos y evaluación de puntos ciegos, y ajuste del cinto de seguridad."
       },
       {
-        "archivo": "normativa-y-emergencias.webm",
-        "tipo": "video/webm",
-        "codecs": "vp9, opus"
+        "enunciado": "Usar el oído, el tacto, el olfato y la vista para anticipar una falla es mantenimiento…",
+        "opciones": [
+          {
+            "texto": "Correctivo",
+            "correcta": false
+          },
+          {
+            "texto": "Preventivo",
+            "correcta": false
+          },
+          {
+            "texto": "Predictivo",
+            "correcta": true
+          },
+          {
+            "texto": "De emergencia",
+            "correcta": false
+          }
+        ],
+        "explicacion": "El mantenimiento predictivo usa los sentidos para detectar una falla antes de que ocurra."
+      },
+      {
+        "enunciado": "El cambio de aceite, filtros y pastillas de freno en forma programada es mantenimiento…",
+        "opciones": [
+          {
+            "texto": "Predictivo",
+            "correcta": false
+          },
+          {
+            "texto": "Preventivo",
+            "correcta": true
+          },
+          {
+            "texto": "Correctivo",
+            "correcta": false
+          },
+          {
+            "texto": "Opcional",
+            "correcta": false
+          }
+        ],
+        "explicacion": "El preventivo se realiza de forma programada. El correctivo reemplaza lo que ya se dañó."
       }
     ],
-    "acceso": "general",
+    "minimo_aprobacion": 100,
     "publicado": true
   },
   {
-    "slug": "habitos-de-conduccion-segura",
-    "titulo": "Hábitos de conducción segura",
-    "descripcion": "Cansancio, estrés, rutina y exceso de confianza: cómo sostener el estado de alerta en cada viaje y adoptar hábitos seguros.",
-    "modulo": "Módulo 5 · Hábitos",
+    "slug": "balance-embrague-acelerador",
     "orden": 5,
-    "duracion_segundos": 20,
-    "miniatura": "habitos-de-conduccion-segura.jpg",
-    "fuentes": [
+    "seccion": "Técnica de conducción",
+    "titulo": "Balance embrague / acelerador y marchas",
+    "descripcion": "La transmisión de potencia explicada de forma simple, el balance entre pedales para cada salida y la sincronización de marchas mirando el cuentarrevoluciones.",
+    "video": {
+      "proveedor": "local",
+      "estado": "listo",
+      "duracion_segundos": 20,
+      "miniatura": "balance-embrague-acelerador.jpg",
+      "fuentes": [
+        {
+          "archivo": "balance-embrague-acelerador.mp4",
+          "tipo": "video/mp4",
+          "codecs": "avc1.640029, mp4a.40.2"
+        },
+        {
+          "archivo": "balance-embrague-acelerador.webm",
+          "tipo": "video/webm",
+          "codecs": "vp9, opus"
+        }
+      ]
+    },
+    "preguntas": [
       {
-        "archivo": "habitos-de-conduccion-segura.mp4",
-        "tipo": "video/mp4",
-        "codecs": "avc1.640029, mp4a.40.2"
+        "enunciado": "Para salir con el vehículo, ¿qué se hace primero?",
+        "opciones": [
+          {
+            "texto": "Acelerar a fondo",
+            "correcta": false
+          },
+          {
+            "texto": "Soltar el freno, después acelerar y gestionar la potencia con el embrague",
+            "correcta": true
+          },
+          {
+            "texto": "Soltar el embrague de golpe",
+            "correcta": false
+          },
+          {
+            "texto": "Poner segunda",
+            "correcta": false
+          }
+        ],
+        "explicacion": "Primero se suelta el freno; luego se acelera y con el embrague se gestiona la potencia que llega a las ruedas."
       },
       {
-        "archivo": "habitos-de-conduccion-segura.webm",
-        "tipo": "video/webm",
-        "codecs": "vp9, opus"
+        "enunciado": "¿Dónde conviene que el alumno mire la aceleración?",
+        "opciones": [
+          {
+            "texto": "En el velocímetro",
+            "correcta": false
+          },
+          {
+            "texto": "En el cuentarrevoluciones (RPM)",
+            "correcta": true
+          },
+          {
+            "texto": "En el indicador de combustible",
+            "correcta": false
+          },
+          {
+            "texto": "En los espejos",
+            "correcta": false
+          }
+        ],
+        "explicacion": "Acostumbrar al alumno a mirar las RPM le permite dosificar la potencia y elegir el momento del cambio."
+      },
+      {
+        "enunciado": "¿Entre cuántas RPM se recomienda hacer el cambio ascendente?",
+        "opciones": [
+          {
+            "texto": "Entre 1000 y 1500",
+            "correcta": false
+          },
+          {
+            "texto": "Entre 2000 y 2500",
+            "correcta": true
+          },
+          {
+            "texto": "Entre 3500 y 4000",
+            "correcta": false
+          },
+          {
+            "texto": "Al llegar al corte",
+            "correcta": false
+          }
+        ],
+        "explicacion": "Cada vez que el cuentarrevoluciones llega a 2000 o 2500 vueltas se realiza el aumento de cambio, con delicadeza y sin bajar la cabeza."
       }
     ],
-    "acceso": "general",
+    "minimo_aprobacion": 100,
     "publicado": true
   },
   {
-    "slug": "gestion-de-riesgos-viales",
-    "titulo": "Gestión de riesgos viales en la organización",
-    "descripcion": "Evaluación de factores de riesgo, análisis de rutas de servicio, protocolos de vehículos y plan de actuación post siniestro. Requiere autorización de tu organización.",
-    "modulo": "Módulo 6 · Para organizaciones",
+    "slug": "intersecciones",
     "orden": 6,
-    "duracion_segundos": 20,
-    "miniatura": "gestion-de-riesgos-viales.jpg",
-    "fuentes": [
+    "seccion": "Maniobras",
+    "titulo": "Intersecciones: anticipar y reaccionar",
+    "descripcion": "Cómo afrontar los cruces de forma preventiva: señalización, ubicación para girar, ancho de la calzada y el método de apoyar el pie sobre el freno antes del cruce.",
+    "video": {
+      "proveedor": "local",
+      "estado": "listo",
+      "duracion_segundos": 20,
+      "miniatura": "intersecciones.jpg",
+      "fuentes": [
+        {
+          "archivo": "intersecciones.mp4",
+          "tipo": "video/mp4",
+          "codecs": "avc1.640029, mp4a.40.2"
+        },
+        {
+          "archivo": "intersecciones.webm",
+          "tipo": "video/webm",
+          "codecs": "vp9, opus"
+        }
+      ]
+    },
+    "preguntas": [
       {
-        "archivo": "gestion-de-riesgos-viales.mp4",
-        "tipo": "video/mp4",
-        "codecs": "avc1.640029, mp4a.40.2"
+        "enunciado": "¿Qué propone el método preventivo unos metros antes de un cruce?",
+        "opciones": [
+          {
+            "texto": "Acelerar para cruzar más rápido",
+            "correcta": false
+          },
+          {
+            "texto": "Sacar el pie del acelerador y apoyarlo sobre el freno, sin frenar",
+            "correcta": true
+          },
+          {
+            "texto": "Tocar bocina",
+            "correcta": false
+          },
+          {
+            "texto": "Frenar a fondo siempre",
+            "correcta": false
+          }
+        ],
+        "explicacion": "El vehículo pierde un poco de velocidad y eso da más tiempo para ver el entorno, la señalización y el flujo vehicular."
       },
       {
-        "archivo": "gestion-de-riesgos-viales.webm",
-        "tipo": "video/webm",
-        "codecs": "vp9, opus"
+        "enunciado": "A 40 km/h, ¿cuántos metros recorre un vehículo por segundo, aproximadamente?",
+        "opciones": [
+          {
+            "texto": "4 metros",
+            "correcta": false
+          },
+          {
+            "texto": "11 metros",
+            "correcta": true
+          },
+          {
+            "texto": "25 metros",
+            "correcta": false
+          },
+          {
+            "texto": "40 metros",
+            "correcta": false
+          }
+        ],
+        "explicacion": "A 40 km/h se recorren unos 11 metros por segundo: muchas veces, el ancho de la calle."
+      },
+      {
+        "enunciado": "Tener el pie apoyado en el freno antes del cruce, ¿cuánto tiempo ahorra en la frenada?",
+        "opciones": [
+          {
+            "texto": "Nada",
+            "correcta": false
+          },
+          {
+            "texto": "Alrededor de 1 segundo",
+            "correcta": true
+          },
+          {
+            "texto": "5 segundos",
+            "correcta": false
+          },
+          {
+            "texto": "10 segundos",
+            "correcta": false
+          }
+        ],
+        "explicacion": "Ese segundo, a 40 km/h, equivale a unos 11 metros menos de recorrido antes de empezar a frenar."
       }
     ],
-    "acceso": "restringido",
+    "minimo_aprobacion": 100,
     "publicado": true
   }
 ]

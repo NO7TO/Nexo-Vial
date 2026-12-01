@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { setSessionCookie, clearSessionCookie } from '../auth/cookies.js';
 import { checkUserAccess } from '../services/access.service.js';
+import { applyAdminBootstrap } from '../services/roles.service.js';
 
 const email = z
   .string({ error: 'Ingresá tu email.' })
@@ -42,7 +43,8 @@ export function createAuthRouter({ config, tokens, userService, passport, limite
   const router = Router();
   const front = config.frontendUrl;
 
-  const sendSession = (res, user, status = 200) => {
+  const sendSession = async (res, user, status = 200) => {
+    await applyAdminBootstrap(user, config);
     setSessionCookie(res, tokens.signSession(user), config);
     res.status(status).json({ user: user.toPublic(), acceso: checkUserAccess(user) });
   };
@@ -50,12 +52,12 @@ export function createAuthRouter({ config, tokens, userService, passport, limite
   router.post('/register', limiters.register, validate(registerSchema), async (req, res) => {
     const user = await userService.registerLocal(req.valid.body);
     logger.info('Usuario registrado con email', { userId: user.id });
-    sendSession(res, user, 201);
+    await sendSession(res, user, 201);
   });
 
   router.post('/login', limiters.login, validate(loginSchema), async (req, res) => {
     const user = await userService.authenticateLocal(req.valid.body);
-    sendSession(res, user);
+    await sendSession(res, user);
   });
 
   router.post('/logout', (_req, res) => {
@@ -78,7 +80,7 @@ export function createAuthRouter({ config, tokens, userService, passport, limite
   // 2) Callback: Google vuelve con ?code=...&state=...; se valida y se abre la sesión.
   router.get('/google/callback', (req, res, next) => {
     if (!passport) return res.redirect(`${front}/ingresar?error=google_no_disponible`);
-    return passport.authenticate('google', { session: false }, (err, user, info) => {
+    return passport.authenticate('google', { session: false }, async (err, user, info) => {
       if (err) {
         logger.warn('Error en el callback de Google', { message: err.message, code: err.code });
         return res.redirect(`${front}/ingresar?error=${googleErrorCode(err)}`);
@@ -86,6 +88,11 @@ export function createAuthRouter({ config, tokens, userService, passport, limite
       if (!user) {
         logger.info('Ingreso con Google cancelado o inválido', { motivo: info?.message });
         return res.redirect(`${front}/ingresar?error=google_cancelado`);
+      }
+      try {
+        await applyAdminBootstrap(user, config);
+      } catch (bootstrapErr) {
+        logger.warn('No se pudo aplicar ADMIN_EMAILS', { err: bootstrapErr });
       }
       setSessionCookie(res, tokens.signSession(user), config);
       return res.redirect(`${front}/app`);

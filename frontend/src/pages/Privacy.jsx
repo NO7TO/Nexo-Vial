@@ -8,7 +8,7 @@ export default function Privacy() {
   const { legal, contacto } = SITE;
   return (
     <>
-      <title>Política de privacidad · SACSEVI</title>
+      <title>Política de privacidad · Nexo Vial</title>
       <div className="app-page">
         <article className="container narrow prose">
           <p className="kicker">Legal</p>
@@ -17,9 +17,8 @@ export default function Privacy() {
 
           <p>
             En {SITE.nombreCorto} ({SITE.nombreCompleto}) cuidamos tus datos personales. Esta política explica qué datos tratamos cuando
-            usás este sitio y la plataforma de videos, para qué, durante cuánto tiempo y cómo podés ejercer tus derechos, conforme al
-            Reglamento General de Protección de Datos (RGPD, UE 2016/679) y a la Ley N.º 18.331 de Protección de Datos Personales de
-            Uruguay.
+            usás este sitio y el curso online, para qué, durante cuánto tiempo y cómo podés ejercer tus derechos, conforme al Reglamento
+            General de Protección de Datos (RGPD, UE 2016/679) y a la Ley N.º 18.331 de Protección de Datos Personales de Uruguay.
           </p>
 
           <h2>1. Responsable del tratamiento</h2>
@@ -43,8 +42,17 @@ export default function Privacy() {
               contactos, archivos ni a otros datos de Google.
             </li>
             <li>
-              <strong>Datos del servicio:</strong> fecha de alta, fecha de vencimiento del acceso, último ingreso, estado de la cuenta y
-              permisos sobre contenidos para organizaciones.
+              <strong>Datos del servicio:</strong> tipo de cuenta (alumno, instructor o administrador), fecha de alta, fecha de vencimiento
+              del acceso, último ingreso y estado de la cuenta.
+            </li>
+            <li>
+              <strong>Datos del curso:</strong> tu avance en cada módulo (hasta dónde viste cada video), las respuestas e intentos de las
+              evaluaciones y los módulos aprobados.
+            </li>
+            <li>
+              <strong>Datos de pago:</strong> importe, moneda, fecha, estado y número de operación de Mercado Pago, y el medio de pago usado
+              (por ejemplo, «tarjeta de crédito»). Los datos de tu tarjeta o cuenta los procesa Mercado Pago: nosotros no los recibimos ni
+              los guardamos.
             </li>
             <li>
               <strong>Datos técnicos:</strong> la dirección IP se usa de forma transitoria para limitar intentos abusivos (rate limiting) y
@@ -55,8 +63,17 @@ export default function Privacy() {
           <h2>3. Para qué y con qué base legal</h2>
           <ul>
             <li>
-              <strong>Prestar el servicio</strong> (crear tu cuenta, darte acceso a los videos durante {SITE.diasDeAcceso} días y avisarte
-              cuándo vence): ejecución del contrato o de las condiciones del servicio que aceptás al registrarte (art. 6.1.b RGPD).
+              <strong>Prestar el servicio</strong> (crear tu cuenta, darte acceso al curso durante el plazo que compraste, registrar tu
+              avance, corregir las evaluaciones y habilitarte los módulos siguientes): ejecución del contrato o de las condiciones del
+              servicio que aceptás al registrarte (art. 6.1.b RGPD).
+            </li>
+            <li>
+              <strong>Cobrar el curso</strong> y cumplir obligaciones contables y fiscales: ejecución del contrato y obligación legal (art.
+              6.1.b y 6.1.c RGPD).
+            </li>
+            <li>
+              <strong>Acompañarte en el curso:</strong> los instructores y administradores de {SITE.nombreCorto} pueden ver tu nombre, tu
+              email, tu avance y los resultados de tus evaluaciones (ejecución del contrato).
             </li>
             <li>
               <strong>Seguridad</strong> (prevenir accesos indebidos y abusos): interés legítimo (art. 6.1.f RGPD).
@@ -69,17 +86,20 @@ export default function Privacy() {
 
           <h2>4. Cuánto tiempo los conservamos</h2>
           <p>
-            Mientras tu cuenta exista. Al vencer el acceso, la cuenta se desactiva automáticamente; podés eliminarla cuando quieras desde{' '}
-            <Link to="/app/cuenta">Mi cuenta</Link>. Las cuentas vencidas pueden eliminarse de forma automática tras el plazo de
-            conservación que defina {SITE.nombreCorto}.
+            Mientras tu cuenta exista. Si tu acceso vence, conservamos la cuenta y tu avance para que puedas renovar y seguir donde
+            quedaste; podés eliminarla cuando quieras desde <Link to="/app/cuenta">Mi cuenta</Link>. Las cuentas vencidas pueden eliminarse
+            de forma automática tras el plazo de conservación que defina {SITE.nombreCorto}. Los registros de pago se conservan, sin tus
+            datos personales, durante el plazo que exija la normativa contable y fiscal.
           </p>
 
           <h2>5. Con quién los compartimos</h2>
           <p>
             Solo con proveedores que nos ayudan a operar la plataforma y que actúan como encargados del tratamiento bajo contrato:
-            alojamiento del sitio y de la API, base de datos, almacenamiento de videos y Google (solo si elegís ingresar con Google).
-            Algunos de estos proveedores pueden estar fuera de tu país; en ese caso exigimos garantías adecuadas (por ejemplo, cláusulas
-            contractuales tipo de la Comisión Europea).
+            alojamiento del sitio y de la API, base de datos (MongoDB Atlas), almacenamiento y reproducción de los videos (Bunny Stream, que
+            recibe datos técnicos de tu conexión, como la IP, para entregarte el video) y Google (solo si elegís ingresar con Google). Los
+            pagos los procesa Mercado Pago, que trata tus datos de pago según su propia política de privacidad. Algunos de estos proveedores
+            pueden estar fuera de tu país; en ese caso exigimos garantías adecuadas (por ejemplo, cláusulas contractuales tipo de la
+            Comisión Europea).
           </p>
 
           <h2>6. Tus derechos</h2>
@@ -114,14 +134,14 @@ export default function Privacy() {
             <tbody>
               <tr>
                 <td>
-                  <code>sacsevi_sesion</code>
+                  <code>nexovial_sesion</code>
                 </td>
                 <td>Mantener tu sesión iniciada (httpOnly, no accesible desde JavaScript).</td>
                 <td>7 días o hasta que cierres sesión</td>
               </tr>
               <tr>
                 <td>
-                  <code>sacsevi_oauth</code>
+                  <code>nexovial_oauth</code>
                 </td>
                 <td>Proteger el ingreso con Google contra ataques CSRF.</td>
                 <td>10 minutos</td>
@@ -129,14 +149,15 @@ export default function Privacy() {
             </tbody>
           </table>
           <p>
-            Además, el navegador guarda una marca local (<code>sacsevi:sesion</code>) para recordar si tenés una sesión abierta. No contiene
-            datos personales.
+            Además, el navegador guarda una marca local (<code>nexovial:sesion</code>) para recordar si tenés una sesión abierta. No
+            contiene datos personales. El reproductor de videos y la página de pago de Mercado Pago pueden usar sus propias cookies técnicas
+            mientras los usás.
           </p>
 
           <h2>8. Seguridad</h2>
           <p>
-            Usamos conexiones cifradas (HTTPS), contraseñas con hash, sesiones firmadas, enlaces de video temporales y límites de intentos
-            para proteger tu información.
+            Usamos conexiones cifradas (HTTPS), contraseñas con hash, sesiones firmadas, enlaces de video temporales, verificación de las
+            notificaciones de pago y límites de intentos para proteger tu información.
           </p>
 
           <h2>9. Menores de edad</h2>

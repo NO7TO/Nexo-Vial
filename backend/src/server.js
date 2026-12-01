@@ -5,7 +5,8 @@ import { createApp } from './app.js';
 import { createStorage } from './services/storage/index.js';
 import { createRedisStoreFactory } from './middleware/rateLimit.js';
 import { startExpirationScheduler } from './jobs/scheduler.js';
-import { seedCatalogIfEmpty } from './services/catalog.service.js';
+import { seedCourseIfEmpty } from './services/catalog.service.js';
+import { runMigrations } from './services/migrations.js';
 import { createLogger } from './utils/logger.js';
 
 loadDotEnv();
@@ -14,14 +15,15 @@ const logger = createLogger({ level: config.logLevel, json: config.isProduction 
 
 async function main() {
   await connectDB(config.mongodbUri, logger);
-  if (config.seedOnStart) await seedCatalogIfEmpty(logger);
+  await runMigrations(logger);
+  if (config.seedOnStart) await seedCourseIfEmpty(logger);
 
   const storage = await createStorage(config);
   const redis = config.rateLimit.redisUrl ? await createRedisStoreFactory(config.rateLimit.redisUrl, logger) : null;
 
   const app = createApp(config, { logger, storage, rateLimitStoreFactory: redis?.storeFactory });
   const server = app.listen(config.port, () => {
-    logger.info(`API de SACSEVI escuchando en el puerto ${config.port} (${config.env})`);
+    logger.info(`API de Nexo Vial escuchando en el puerto ${config.port} (${config.env})`);
   });
   // Mayor que el keep-alive de los balanceadores habituales (60 s) para evitar 502 intermitentes.
   server.keepAliveTimeout = 65_000;

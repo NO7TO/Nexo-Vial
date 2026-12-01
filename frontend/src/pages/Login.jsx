@@ -20,7 +20,7 @@ export default function Login() {
   const [message, setMessage] = useState(GOOGLE_ERRORS[params.get('error')] ?? null);
   const [sending, setSending] = useState(false);
 
-  // Si ya hay una sesión abierta (por ejemplo, en otra pestaña), va directo al panel.
+  // Si ya hay una sesión abierta (por ejemplo, en otra pestaña), va directo al curso.
   useEffect(() => {
     if (status === 'ready' && !user) refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,10 +53,10 @@ export default function Login() {
 
   return (
     <>
-      <title>Ingresar · SACSEVI</title>
+      <title>Ingresar · Nexo Vial</title>
       <AuthLayout
         title="Ingresá a tu cuenta"
-        subtitle="Accedé a la serie de videos de capacitación de SACSEVI."
+        subtitle="Accedé a tu curso y retomá desde donde quedaste."
         footer={
           <p>
             ¿Todavía no tenés cuenta? <Link to="/registro">Creá una ahora</Link>

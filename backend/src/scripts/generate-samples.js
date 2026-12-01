@@ -1,64 +1,17 @@
-// Genera los videos de ejemplo (MP4 H.264/AAC + miniatura) y media/catalog.json.
+// Genera los videos de ejemplo de Nexo Vial (MP4 H.264/AAC + WebM + miniatura) y media/catalog.json
+// con los módulos y sus preguntas. Sirven para probar la plataforma en desarrollo.
 //   npm run media:samples
-// Los videos reales se agregan después con `npm run media:add` (ver docs/videos.md).
+// En producción los videos se suben a Bunny Stream desde el panel (ver docs/videos.md).
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { BACKEND_ROOT } from '../config/env.js';
 import { run, mp4Args, webmArgs, CODECS, extractThumbnail, writeCatalog, VIDEOS_DIR, THUMBS_DIR, checkCompatibility } from './lib/media.js';
+import { SAMPLES } from './lib/samples.js';
 
 const DURACION = 20;
-
-export const SAMPLES = [
-  {
-    slug: 'seguridad-vial-en-contexto',
-    modulo: 'Módulo 1 · Introducción',
-    titulo: 'Seguridad vial en contexto',
-    descripcion:
-      'Por qué la siniestralidad vial es un problema de seguridad para las organizaciones y cómo afecta a las personas, a los bienes y a la cadena productiva.',
-    acceso: 'general',
-  },
-  {
-    slug: 'manejo-preventivo',
-    modulo: 'Módulo 2 · Manejo preventivo',
-    titulo: 'Manejo preventivo: estrategias, conocimiento y actitud',
-    descripcion:
-      'Qué significa conducir de manera preventiva: anticipar los errores propios y de los demás usuarios de la vía, con especial atención a peatones y ciclistas.',
-    acceso: 'general',
-  },
-  {
-    slug: 'conocer-advertir-prever',
-    modulo: 'Módulo 3 · El método',
-    titulo: 'Conocer, advertir y prever el riesgo',
-    descripcion:
-      'Cómo reconocer a tiempo los factores de riesgo —velocidad inadecuada, maniobras indebidas, entorno— para evaluarlos y corregirlos.',
-    acceso: 'general',
-  },
-  {
-    slug: 'normativa-y-emergencias',
-    modulo: 'Módulo 4 · El método',
-    titulo: 'Normativa y tácticas de emergencia',
-    descripcion: 'Las reglas de tránsito y las técnicas de emergencia como base de una conducción segura y de buenas decisiones.',
-    acceso: 'general',
-  },
-  {
-    slug: 'habitos-de-conduccion-segura',
-    modulo: 'Módulo 5 · Hábitos',
-    titulo: 'Hábitos de conducción segura',
-    descripcion:
-      'Cansancio, estrés, rutina y exceso de confianza: cómo sostener el estado de alerta en cada viaje y adoptar hábitos seguros.',
-    acceso: 'general',
-  },
-  {
-    slug: 'gestion-de-riesgos-viales',
-    modulo: 'Módulo 6 · Para organizaciones',
-    titulo: 'Gestión de riesgos viales en la organización',
-    descripcion:
-      'Evaluación de factores de riesgo, análisis de rutas de servicio, protocolos de vehículos y plan de actuación post siniestro. Requiere autorización de tu organización.',
-    acceso: 'restringido',
-  },
-];
+const LOGO = path.join(BACKEND_ROOT, '..', 'frontend', 'public', 'brand', 'logo-horizontal-blanco-total.png');
 
 function wrap(text, max) {
   const lines = [];
@@ -77,28 +30,15 @@ function wrap(text, max) {
 
 // Escapa una ruta para usarla como valor dentro de un filtergraph de ffmpeg.
 const esc = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
-
-function fontOption(weight) {
-  const file = path.join(
-    BACKEND_ROOT,
-    '..',
-    'frontend',
-    'node_modules',
-    '@fontsource',
-    'barlow',
-    'files',
-    `barlow-latin-${weight}-normal.woff2`,
-  );
-  return existsSync(file) ? `fontfile='${esc(file)}'` : `font='Sans'`;
-}
+// Montserrat si está instalada (fontconfig); si no, la sans-serif del sistema.
+const font = (style) => `font='Montserrat\\:style=${style}'`;
 
 async function generate(sample, index, tmpDir) {
   const D = DURACION;
   const textFiles = {};
   const texts = {
-    marca: 'S.A.C.SE.VI.',
-    modulo: sample.modulo,
-    titulo: wrap(sample.titulo, 32),
+    modulo: `Módulo ${index + 1} · ${sample.seccion}`,
+    titulo: wrap(sample.titulo, 30),
     nota: 'Video de ejemplo · reemplazalo por el contenido real',
   };
   for (const [k, v] of Object.entries(texts)) {
@@ -106,24 +46,24 @@ async function generate(sample, index, tmpDir) {
     await writeFile(textFiles[k], v, 'utf8');
   }
   const tituloLineas = texts.titulo.split('\n').length;
-  const notaY = 178 + tituloLineas * 72 + 16;
+  const notaY = 236 + tituloLineas * 70 + 18;
+  const conLogo = existsSync(LOGO);
 
   const filter = [
-    `color=c=0x0d1b2a:s=1280x720:r=30:d=${D}[bg]`,
-    `color=c=0x15283d:s=1280x200:r=30:d=${D}[road]`,
-    `[bg][road]overlay=0:520[b1]`,
-    `color=c=0xffc531:s=1440x14:r=30:d=${D},format=rgba,geq=r='255':g='197':b='49':a='if(lt(mod(X,160),96),255,0)'[dash]`,
-    `[b1][dash]overlay=x='-mod(t*260,160)':y=613[b2]`,
-    `color=c=0xe8edf2:s=1280x6:r=30:d=${D}[e1]`,
-    `color=c=0xe8edf2:s=1280x6:r=30:d=${D}[e2]`,
-    `[b2][e1]overlay=0:532[b3]`,
-    `[b3][e2]overlay=0:706[b4]`,
+    // Fondo con el degradé de la marca (azul → turquesa) y una ruta con líneas blancas que avanzan.
+    `gradients=s=1280x720:r=30:d=${D}:c0=0x0F3F81:c1=0x02B5B9:x0=0:y0=0:x1=1280:y1=720:n=2:speed=0.0001[bg]`,
+    `color=c=0x012A67:s=1280x170:r=30:d=${D}[road]`,
+    `[bg][road]overlay=0:550[b1]`,
+    `color=c=white:s=1440x10:r=30:d=${D},format=rgba,geq=r='255':g='255':b='255':a='if(lt(mod(X,150),84),235,0)'[dash]`,
+    `[b1][dash]overlay=x='-mod(t*240,150)':y=630[b2]`,
+    `color=c=0x01AAA5:s=1280x6:r=30:d=${D}[e1]`,
+    `[b2][e1]overlay=0:550[b3]`,
+    ...(conLogo ? [`movie='${esc(LOGO)}',scale=-1:56[logo]`, `[b3][logo]overlay=96:64[b4]`] : [`[b3]null[b4]`]),
     [
-      `[b4]drawtext=${fontOption(700)}:textfile='${esc(textFiles.marca)}':fontcolor=0xffc531:fontsize=34:x=96:y=70`,
-      `drawtext=${fontOption(600)}:textfile='${esc(textFiles.modulo)}':fontcolor=0xffffff@0.78:fontsize=30:x=96:y=124`,
-      `drawtext=${fontOption(700)}:textfile='${esc(textFiles.titulo)}':fontcolor=0xffffff:fontsize=60:line_spacing=12:x=96:y=178`,
-      `drawtext=${fontOption(400)}:textfile='${esc(textFiles.nota)}':fontcolor=0xffffff@0.66:fontsize=26:x=96:y=${notaY}`,
-      `drawtext=${fontOption(600)}:text='%{eif\\:t\\:d} s':fontcolor=0xffffff@0.5:fontsize=24:x=w-tw-96:y=76`,
+      `[b4]drawtext=${font('SemiBold')}:textfile='${esc(textFiles.modulo)}':fontcolor=0xffffff@0.85:fontsize=30:x=96:y=176`,
+      `drawtext=${font('Bold')}:textfile='${esc(textFiles.titulo)}':fontcolor=0xffffff:fontsize=56:line_spacing=14:x=96:y=236`,
+      `drawtext=${font('Medium')}:textfile='${esc(textFiles.nota)}':fontcolor=0xffffff@0.75:fontsize=24:x=96:y=${notaY}`,
+      `drawtext=${font('SemiBold')}:text='%{eif\\:t\\:d} s':fontcolor=0xffffff@0.6:fontsize=24:x=w-tw-96:y=80`,
       `fade=t=in:st=0:d=0.6,fade=t=out:st=${D - 0.6}:d=0.6[v]`,
     ].join(','),
     `anoisesrc=color=brown:amplitude=0.03:sample_rate=48000:d=${D},lowpass=f=400,afade=t=in:d=1,afade=t=out:st=${D - 1}:d=1[a]`,
@@ -144,17 +84,22 @@ async function generate(sample, index, tmpDir) {
 
   return {
     slug: sample.slug,
+    orden: index + 1,
+    seccion: sample.seccion,
     titulo: sample.titulo,
     descripcion: sample.descripcion,
-    modulo: sample.modulo,
-    orden: index + 1,
-    duracion_segundos: info.duracion,
-    miniatura: thumb,
-    fuentes: [
-      { archivo: `${sample.slug}.mp4`, tipo: 'video/mp4', codecs: CODECS.mp4 },
-      { archivo: `${sample.slug}.webm`, tipo: 'video/webm', codecs: CODECS.webm },
-    ],
-    acceso: sample.acceso,
+    video: {
+      proveedor: 'local',
+      estado: 'listo',
+      duracion_segundos: info.duracion,
+      miniatura: thumb,
+      fuentes: [
+        { archivo: `${sample.slug}.mp4`, tipo: 'video/mp4', codecs: CODECS.mp4 },
+        { archivo: `${sample.slug}.webm`, tipo: 'video/webm', codecs: CODECS.webm },
+      ],
+    },
+    preguntas: sample.preguntas,
+    minimo_aprobacion: 100,
     publicado: true,
   };
 }
@@ -162,7 +107,7 @@ async function generate(sample, index, tmpDir) {
 async function main() {
   await mkdir(VIDEOS_DIR, { recursive: true });
   await mkdir(THUMBS_DIR, { recursive: true });
-  const tmpDir = path.join(os.tmpdir(), `sacsevi-samples-${process.pid}`);
+  const tmpDir = path.join(os.tmpdir(), `nexovial-samples-${process.pid}`);
   await mkdir(tmpDir, { recursive: true });
   try {
     const catalog = [];
@@ -172,7 +117,7 @@ async function main() {
       process.stdout.write('ok\n');
     }
     await writeCatalog(catalog);
-    console.log(`\nListo: ${catalog.length} videos en media/videos y media/catalog.json actualizado.`);
+    console.log(`\nListo: ${catalog.length} módulos de ejemplo en media/videos y media/catalog.json actualizado.`);
     console.log('Siguiente paso: npm run seed');
   } finally {
     await rm(tmpDir, { recursive: true, force: true });

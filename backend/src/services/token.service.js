@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
 import { deriveKey } from '../utils/crypto.js';
 
-const ISSUER = 'sacsevi-api';
-const SESSION_AUDIENCE = 'sacsevi-web';
-const STREAM_AUDIENCE = 'sacsevi-stream';
+const ISSUER = 'nexovial-api';
+const SESSION_AUDIENCE = 'nexovial-web';
+const STREAM_AUDIENCE = 'nexovial-stream';
 
 /**
  * Tokens firmados (HS256) con claves derivadas del secreto maestro:

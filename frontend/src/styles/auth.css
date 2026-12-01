@@ -1,7 +1,7 @@
 /* ===== Ingreso y registro ===== */
 .auth {
   padding: clamp(32px, 6vw, 72px) 0 clamp(56px, 8vw, 96px);
-  background: linear-gradient(180deg, var(--navy-900) 0 220px, var(--bg-tint) 220px);
+  background: linear-gradient(180deg, var(--sky-50) 0 220px, var(--bg-tint) 220px);
 }
 .auth__grid {
   display: grid;
@@ -12,16 +12,21 @@
 .auth__aside {
   padding: 40px;
   border-radius: 28px;
-  background: linear-gradient(160deg, var(--navy-800), var(--navy-900));
-  border: 1px solid rgb(255 255 255 / 10%);
-  color: rgb(255 255 255 / 85%);
+  background: var(--gradient-deep);
+  color: rgb(255 255 255 / 92%);
   box-shadow: var(--shadow-lg);
 }
+.auth__mark {
+  margin-bottom: 22px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #fff;
+}
 .auth__quote {
-  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
   font-weight: 700;
-  line-height: 1.15;
-  color: var(--yellow);
+  line-height: 1.2;
+  color: #fff;
   margin-bottom: 28px;
 }
 .auth__benefits {
@@ -35,7 +40,7 @@
   align-items: center;
 }
 .auth__benefits .icon {
-  color: var(--yellow);
+  color: #7fe3dc;
 }
 .auth__card {
   padding: clamp(24px, 4vw, 40px);

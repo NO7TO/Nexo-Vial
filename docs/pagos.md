@@ -1,0 +1,67 @@
+# Pagos con Mercado Pago
+
+El curso se vende con **Checkout Pro** de Mercado Pago: el alumno toca «Comprar con Mercado Pago», paga en la página de Mercado Pago (tarjeta de crédito o débito, dinero en cuenta, redes de cobranza) y vuelve al sitio con el acceso habilitado. Es un **pago único**: no hay suscripción ni cobros automáticos.
+
+## 1. Crear la aplicación y las credenciales
+
+1. Entrá a <https://www.mercadopago.com.uy/developers/panel/app> con la cuenta de Mercado Pago que va a cobrar y creá una aplicación:
+   - Tipo de solución: **Pagos online** → **Checkout Pro**.
+   - Nombre: `Nexo Vial`.
+2. En **Credenciales de prueba** copiá el **Access Token** (empieza con `TEST-`) → `MP_ACCESS_TOKEN`. Con estas credenciales los pagos son de prueba: el panel muestra el aviso «modo de prueba».
+3. En **Webhooks → Configurar notificaciones**:
+   - URL (modo productivo y de prueba): `https://<tu-dominio>/api/webhooks/mercadopago`
+   - Evento: **Pagos**.
+   - Guardá y copiá la **clave secreta** → `MP_WEBHOOK_SECRET`. Con ella la API verifica que cada notificación venga de Mercado Pago.
+4. Cargá las variables en el servidor y volvé a desplegar.
+
+> El token es una contraseña: cargalo solo en las variables de entorno del servidor, nunca en el código ni en mensajes.
+
+## 2. Precio y duración del acceso
+
+En **Panel → Ajustes** (solo administradores): nombre del curso, **precio**, **moneda** (pesos uruguayos o dólares) y **días de acceso** (por defecto 90). Los cambios valen para las compras siguientes. Con precio 0 el botón de compra no aparece.
+
+## 3. Probar antes de vender
+
+1. En el panel de Mercado Pago, **Cuentas de prueba**: creá un usuario *comprador*.
+2. Con las credenciales `TEST-` cargadas, creá una cuenta de alumno en el sitio, tocá **Comprar** e ingresá a Mercado Pago con el comprador de prueba.
+3. Pagá con una de las tarjetas de prueba de la documentación de Mercado Pago (Checkout Pro → Pruebas). El nombre del titular define el resultado: `APRO` aprueba, `OTHE` rechaza, `CONT` queda pendiente.
+4. Al volver, la página **Pago** confirma con Mercado Pago y habilita el acceso. En **Panel → Pagos** se ve el registro.
+
+## 4. Pasar a producción
+
+1. En la aplicación, **Credenciales de producción**: completá los datos del negocio que pide Mercado Pago y copiá el Access Token de producción (empieza con `APP_USR-`).
+2. Reemplazá `MP_ACCESS_TOKEN` en el servidor y volvé a desplegar. El aviso de «modo de prueba» desaparece del panel.
+3. Hacé una compra real de bajo monto para verificar (podés reembolsarla desde Mercado Pago).
+
+## Cómo funciona
+
+```mermaid
+sequenceDiagram
+  actor A as Alumno
+  participant S as Sitio
+  participant API as API
+  participant MP as Mercado Pago
+  A->>S: Comprar con Mercado Pago
+  S->>API: POST /api/pagos/checkout
+  API->>MP: Crea la preferencia (precio, moneda, external_reference = id del pago)
+  API-->>S: URL de pago
+  S->>MP: Redirige
+  A->>MP: Paga
+  MP-->>API: Webhook (firmado) con el id del pago
+  API->>MP: Consulta el pago y valida importe, moneda y referencia
+  API->>API: Si está aprobado: suma los días de acceso (una sola vez)
+  MP-->>S: Vuelve a /app/pago
+  S->>API: POST /api/pagos/confirmar (por si el webhook todavía no llegó)
+  API-->>S: Estado del pago y del acceso
+```
+
+- **Idempotente**: el acceso se otorga una sola vez por pago, aunque lleguen varias notificaciones o el alumno recargue la página.
+- **Renovación**: si compra antes de que venza, los días se suman a los que le quedan; si ya venció, cuentan desde el día del pago.
+- **Pagos pendientes** (efectivo en Abitab o Redpagos, transferencias): la página de vuelta muestra «en proceso» y revisa sola durante unos minutos. Cuando Mercado Pago lo aprueba, el webhook habilita el acceso.
+- **Reembolsos y contracargos**: al recibir la notificación, se quitan los días que había dado ese pago.
+- La API nunca recibe datos de tarjetas: todo eso queda en Mercado Pago.
+- En el resumen de la tarjeta aparece `MP_STATEMENT_DESCRIPTOR` (por defecto `NEXOVIAL`).
+
+## Accesos sin pago
+
+Para becas, cortesías o pagos por transferencia directa: **Panel → Alumnos → (alumno) → Gestión → Dar acceso** (solo administradores), indicando los días.

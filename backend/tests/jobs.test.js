@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import { User, Permission, Video } from '../src/models/index.js';
+import { User, Modulo, Progreso, Pago } from '../src/models/index.js';
 import { deactivateExpiredUsers } from '../src/jobs/expireUsers.js';
 import { startExpirationScheduler } from '../src/jobs/scheduler.js';
 import { addDays } from '../src/utils/dates.js';
@@ -18,8 +18,12 @@ describe('tarea nocturna: desactivar usuarios expirados', () => {
     await crear('vencido@x.com', { fecha_expiracion: addDays(now, -1) });
     await crear('vigente@x.com', { fecha_expiracion: addDays(now, 10) });
     await crear('admin@x.com', { fecha_expiracion: addDays(now, -100), rol: 'admin' });
+    await crear('instructor@x.com', { fecha_expiracion: addDays(now, -100), rol: 'instructor' });
+    await crear('sincompra@x.com', { fecha_expiracion: null });
 
     expect(await deactivateExpiredUsers({ now })).toMatchObject({ desactivados: 1, eliminados: 0 });
+    expect((await User.findOne({ email: 'sincompra@x.com' })).activo).toBe(true);
+    expect((await User.findOne({ email: 'instructor@x.com' })).activo).toBe(true);
 
     const vencido = await User.findOne({ email: 'vencido@x.com' });
     expect(vencido.activo).toBe(false);
@@ -30,17 +34,27 @@ describe('tarea nocturna: desactivar usuarios expirados', () => {
     expect((await deactivateExpiredUsers({ now })).desactivados).toBe(0);
   });
 
-  it('opcionalmente elimina cuentas vencidas hace más de N días (y sus permisos)', async () => {
+  it('opcionalmente elimina cuentas vencidas hace más de N días (su avance; los pagos quedan anónimos)', async () => {
     const now = new Date();
     const viejo = await crear('viejo@x.com', { fecha_expiracion: addDays(now, -400), activo: false });
     await crear('reciente@x.com', { fecha_expiracion: addDays(now, -5), activo: false });
-    const video = await Video.create({ slug: 'v', titulo: 'v', fuentes: [{ archivo: 'a.mp4' }] });
-    await Permission.create({ usuario: viejo._id, video: video._id });
+    const modulo = await Modulo.create({ titulo: 'Módulo', orden: 1 });
+    await Progreso.create({ usuario: viejo._id, modulo: modulo._id });
+    await Pago.create({
+      usuario: viejo._id,
+      email: 'viejo@x.com',
+      concepto: 'Curso',
+      monto: 100,
+      moneda: 'UYU',
+      dias_acceso: 90,
+      estado: 'aprobado',
+    });
 
     expect(await deactivateExpiredUsers({ now, purgeAfterDays: 365 })).toMatchObject({ eliminados: 1 });
     expect(await User.exists({ email: 'viejo@x.com' })).toBeNull();
     expect(await User.exists({ email: 'reciente@x.com' })).not.toBeNull();
-    expect(await Permission.countDocuments()).toBe(0);
+    expect(await Progreso.countDocuments()).toBe(0);
+    expect(await Pago.findOne().lean()).toMatchObject({ usuario: null, email: null, estado: 'aprobado', monto: 100 });
   });
 });
 
@@ -90,13 +104,32 @@ describe('arranque en plataformas que se duermen (Render Free)', () => {
     }
   });
 
-  it('SEED_ON_START carga el catálogo solo si la base no tiene videos', async () => {
-    const { seedCatalogIfEmpty } = await import('../src/services/catalog.service.js');
-    const primera = await seedCatalogIfEmpty(silentLogger);
-    expect(primera.cargados).toBeGreaterThan(0);
-    const total = await Video.countDocuments();
-    expect(total).toBe(primera.cargados);
-    expect(await seedCatalogIfEmpty(silentLogger)).toBeNull();
-    expect(await Video.countDocuments()).toBe(total);
+  it('SEED_ON_START carga el contenido del curso (en borrador) solo si la base no tiene módulos', async () => {
+    const { seedCourseIfEmpty } = await import('../src/services/catalog.service.js');
+    const primera = await seedCourseIfEmpty(silentLogger);
+    expect(primera.creados).toBeGreaterThan(0);
+    const total = await Modulo.countDocuments();
+    expect(total).toBe(primera.creados);
+    const primero = await Modulo.findOne({ orden: 1 }).lean();
+    expect(primero.publicado).toBe(false);
+    expect(primero.preguntas.every((p) => p.opciones.filter((o) => o.correcta).length === 1)).toBe(true);
+    expect(await seedCourseIfEmpty(silentLogger)).toBeNull();
+    expect(await Modulo.countDocuments()).toBe(total);
+  });
+
+  it('los módulos de ejemplo (npm run seed) tienen video local y preguntas válidas', async () => {
+    const { syncCatalog } = await import('../src/services/catalog.service.js');
+    const { cargados } = await syncCatalog();
+    expect(cargados).toBeGreaterThan(0);
+    const ejemplo = await Modulo.findOne({ orden: 1 }).lean();
+    expect(ejemplo).toMatchObject({ publicado: true, video: { proveedor: 'local', estado: 'listo' } });
+    expect(ejemplo.preguntas.every((p) => p.opciones.filter((o) => o.correcta).length === 1)).toBe(true);
+  });
+
+  it('migración: el rol "usuario" de la versión anterior pasa a "alumno"', async () => {
+    const { runMigrations } = await import('../src/services/migrations.js');
+    await User.collection.insertOne({ nombre: 'Viejo', email: 'viejo@x.com', rol: 'usuario', activo: true, proveedores: [] });
+    await runMigrations(silentLogger);
+    expect((await User.findOne({ email: 'viejo@x.com' })).rol).toBe('alumno');
   });
 });
