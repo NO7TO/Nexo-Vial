@@ -1,9 +1,11 @@
+import mongoose from 'mongoose';
 import { Modulo } from '../models/index.js';
 import { readCatalog } from '../scripts/lib/media.js';
+import { CURSO } from '../content/curso.js';
 
 /**
- * Carga o actualiza en la base los módulos de media/catalog.json (upsert por slug).
- * Son los módulos de ejemplo con videos locales; los reales se crean desde el panel.
+ * Carga o actualiza en la base los módulos de ejemplo de media/catalog.json (upsert por slug),
+ * con videos locales generados por `npm run media:samples`. Solo para desarrollo y pruebas.
  */
 export async function syncCatalog({ prune = false } = {}) {
   const catalog = await readCatalog();
@@ -34,12 +36,68 @@ export async function syncCatalog({ prune = false } = {}) {
 }
 
 /**
- * SEED_ON_START: si la base todavía no tiene módulos, carga los de ejemplo al iniciar la API.
- * Útil para probar la plataforma en plataformas sin acceso a una terminal.
+ * Preguntas nuevas conservando los ids de las que no cambiaron de enunciado (y de sus opciones
+ * por texto): los intentos guardados de los alumnos referencian esos ids.
  */
-export async function seedCatalogIfEmpty(logger) {
+function conservarIds(existentes = [], nuevas = []) {
+  const porEnunciado = new Map(existentes.map((p) => [p.enunciado.trim(), p]));
+  return nuevas.map((p) => {
+    const previa = porEnunciado.get(p.enunciado.trim());
+    const opcionesPrevias = new Map((previa?.opciones ?? []).map((o) => [o.texto.trim(), o._id]));
+    return {
+      _id: previa?._id ?? new mongoose.Types.ObjectId(),
+      enunciado: p.enunciado,
+      explicacion: p.explicacion ?? '',
+      opciones: p.opciones.map((o) => ({
+        _id: opcionesPrevias.get(o.texto.trim()) ?? new mongoose.Types.ObjectId(),
+        texto: o.texto,
+        correcta: o.correcta,
+      })),
+    };
+  });
+}
+
+/**
+ * Carga el contenido del curso (src/content/curso.js): crea en borrador los módulos que falten,
+ * después de los que ya existen. Con `actualizar`, también actualiza textos y preguntas de los
+ * existentes, sin tocar su video ni su publicación.
+ */
+export async function importCourseContent({ actualizar = false, contenido = CURSO } = {}) {
+  const ultimo = await Modulo.findOne({}, { orden: 1 }).sort({ orden: -1 }).lean();
+  let orden = ultimo?.orden ?? 0;
+  const resultado = { creados: 0, actualizados: 0, sin_cambios: 0 };
+
+  for (const item of contenido) {
+    const datos = {
+      titulo: item.titulo,
+      descripcion: item.descripcion ?? '',
+      seccion: item.seccion ?? '',
+      minimo_aprobacion: item.minimo_aprobacion ?? 100,
+    };
+    const existente = await Modulo.findOne({ slug: item.slug });
+    if (!existente) {
+      orden += 1;
+      await Modulo.create({ slug: item.slug, ...datos, orden, preguntas: conservarIds([], item.preguntas), publicado: false });
+      resultado.creados += 1;
+    } else if (actualizar) {
+      existente.set(datos);
+      existente.preguntas = conservarIds(existente.preguntas, item.preguntas);
+      await existente.save();
+      resultado.actualizados += 1;
+    } else {
+      resultado.sin_cambios += 1;
+    }
+  }
+  return resultado;
+}
+
+/**
+ * SEED_ON_START: si la base todavía no tiene módulos, carga el contenido del curso al iniciar la API
+ * (módulos en borrador con sus preguntas; los videos se suben desde el panel).
+ */
+export async function seedCourseIfEmpty(logger) {
   if ((await Modulo.countDocuments({})) > 0) return null;
-  const resultado = await syncCatalog();
-  logger?.info('Base sin módulos: se cargaron los módulos de ejemplo de media/catalog.json', resultado);
+  const resultado = await importCourseContent();
+  logger?.info('Base sin módulos: se cargó el contenido del curso (módulos en borrador, sin video)', resultado);
   return resultado;
 }

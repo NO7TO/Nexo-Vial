@@ -54,7 +54,7 @@ describe('frontend servido por la API (STATIC_DIR)', () => {
     await connectTestDb();
     dir = await mkdtemp(path.join(os.tmpdir(), 'nexovial-static-'));
     await mkdir(path.join(dir, 'assets'));
-    await writeFile(path.join(dir, 'index.html'), '<!doctype html><title>SACSEVI</title>');
+    await writeFile(path.join(dir, 'index.html'), '<!doctype html><title>Nexo Vial</title>');
     await writeFile(path.join(dir, 'assets', 'app.js'), 'console.log(1)');
   });
   afterAll(async () => {
@@ -64,8 +64,8 @@ describe('frontend servido por la API (STATIC_DIR)', () => {
 
   it('sirve index.html para las rutas del SPA sin romper la API', async () => {
     const { app } = makeApp({ STATIC_DIR: dir });
-    expect((await request(app).get('/')).text).toContain('<title>SACSEVI</title>');
-    expect((await request(app).get('/app/videos/123')).text).toContain('<title>SACSEVI</title>');
+    expect((await request(app).get('/')).text).toContain('<title>Nexo Vial</title>');
+    expect((await request(app).get('/app/modulos/123')).text).toContain('<title>Nexo Vial</title>');
     expect((await request(app).get('/assets/app.js')).headers['cache-control']).toMatch(/immutable/);
     expect((await request(app).get('/api/health')).body.status).toBe('ok');
     expect((await request(app).get('/api/no-existe')).status).toBe(404);

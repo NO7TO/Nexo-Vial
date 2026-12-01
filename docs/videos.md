@@ -1,84 +1,51 @@
-# Videos
+# Videos con Bunny Stream
 
-## Formato compatible con todos los navegadores
+Los videos de los módulos se alojan en [Bunny Stream](https://bunny.net/stream/): Bunny los convierte a varias calidades, los entrega por su CDN y los reproduce en su propio reproductor (funciona en computadoras, tablets y celulares). La plataforma solo guarda qué video corresponde a cada módulo.
 
-Cada video se publica en dos versiones; el navegador elige la primera que puede reproducir:
+## 1. Crear la biblioteca
 
-| Archivo | Códecs | Lo reproducen |
-| --- | --- | --- |
-| `.mp4` (principal) | H.264 High 4.1 + AAC-LC, `yuv420p`, *faststart* | Chrome, Edge, Firefox, Safari (macOS, iPhone, iPad), Samsung Internet, Opera |
-| `.webm` (alternativa) | VP9 + Opus | Navegadores sin H.264 (por ejemplo, algunas versiones de Chromium/Firefox en Linux) |
+1. Creá una cuenta en <https://bunny.net> y entrá a **Stream → Add Video Library**.
+2. Nombre: `Nexo Vial`. Regiones: elegí las más cercanas a tus alumnos (por ejemplo São Paulo y Nueva York para Uruguay).
+3. Dentro de la biblioteca, en **API**, copiá:
+   - **Video Library ID** → `BUNNY_LIBRARY_ID`
+   - **API Key** (la de la biblioteca, no la de la cuenta) → `BUNNY_API_KEY`
+   - **CDN Hostname** (por ejemplo `vz-12345678-abc.b-cdn.net`) → `BUNNY_CDN_HOSTNAME`, para las miniaturas
+   - **Read-only API Key** → `BUNNY_WEBHOOK_SECRET`, para validar las notificaciones
+4. En **Security**:
+   - Activá **Embed view token authentication** y copiá la **Token authentication key** → `BUNNY_TOKEN_KEY`. Así los enlaces del reproductor vencen (como mucho a las 2 horas, o cuando vence el acceso del alumno) y no sirven si alguien los copia.
+   - En **Allowed referrers** agregá tu dominio (por ejemplo `nexovial.com`), para que el reproductor solo funcione dentro de tu sitio. Si lo completás, en desarrollo local los videos de Bunny no se van a ver (los de ejemplo sí).
+5. En **API → Webhook URL** poné `https://<tu-dominio>/api/webhooks/bunny`. Bunny avisa cuando un video termina de procesarse y el módulo se actualiza solo (si no, el panel también lo consulta cada 10 segundos).
 
-- *faststart* mueve los metadatos al principio del archivo: el video empieza a reproducirse sin descargarse entero.
-- Las fuentes llevan el atributo `type` con los códecs (`video/mp4; codecs="avc1.640029, mp4a.40.2"`), así el navegador descarta al instante las que no soporta.
-- El reproductor es el `<video>` nativo con `playsinline` (no abre pantalla completa forzada en iPhone) y `preload="metadata"`.
-- La API sirve los archivos con soporte de **Range** (`206 Partial Content`): se puede adelantar y retroceder sin bajar todo.
+Cargá esas cinco variables en el servidor (Hostinger: *Variables de entorno*) y volvé a desplegar. En **Panel → Resumen** la integración tiene que aparecer como «Configurado».
 
-## Agregar un video real
+## 2. Subir los videos
 
-Necesitás [ffmpeg](https://ffmpeg.org/) en el PATH (Windows: `winget install Gyan.FFmpeg`).
+Los módulos del curso ya están creados en borrador, con sus preguntas. Para cada uno:
 
-```bash
-cd backend
-npm run media:add -- "C:\Videos\clase-manejo-preventivo.mov" --titulo "Manejo preventivo" --modulo "Módulo 2 · Manejo preventivo" --orden 2 --descripcion "..." --webm
-npm run media:check     # verifica códecs, faststart y archivos
-npm run seed            # carga el catálogo en la base
-```
+1. **Panel → Módulos → Editar**.
+2. **Video → Subir video** y elegí el archivo (MP4, MOV, MKV…). Se sube directo del navegador a Bunny, en partes: si se corta la conexión, sigue sola. No cierres la pestaña hasta que termine.
+3. El estado pasa a **Procesando** y después a **Listo** (unos minutos, según la duración).
+4. Revisá las preguntas y tocá **Publicar**.
 
-El script:
-1. Convierte el original a MP4 H.264/AAC con *faststart* (máximo 1920 px de ancho) y, con `--webm`, genera la versión VP9/Opus.
-2. Extrae la miniatura (`media/thumbs/<slug>.jpg`).
-3. Mide la duración y agrega o actualiza la entrada en `media/catalog.json`.
+¿Ya subiste los videos desde el panel de Bunny? Usá **Elegir de la biblioteca**: muestra los videos de la biblioteca (con buscador) y avisa si alguno ya está asignado a otro módulo.
 
-Con `--restringido` el video queda solo para los usuarios a los que les des permiso.
+Otras acciones del panel:
 
-Para reemplazar los videos de ejemplo: borrá sus entradas de `media/catalog.json` (y los archivos) y ejecutá `npm run seed -- --prune`, que despublica los videos que ya no están en el catálogo.
+- **Reemplazar video**: si el módulo está publicado, pide confirmación y lo pasa a borrador hasta que el nuevo esté listo y lo vuelvas a publicar.
+- **Quitar video**: deja el módulo sin video (y en borrador). El archivo no se borra de Bunny.
+- **Vista previa**: abre el módulo como lo ve un alumno, aunque no esté publicado.
 
-### Comando ffmpeg equivalente (manual)
+## 3. Cómo se controla que el alumno vea el video
 
-```bash
-ffmpeg -i original.mov -vf "scale='min(1920,iw)':-2" -c:v libx264 -preset slow -crf 23 -profile:v high -level:v 4.1 -pix_fmt yuv420p -g 60 -movflags +faststart -c:a aac -b:a 128k -ac 2 salida.mp4
-ffmpeg -i original.mov -vf "scale='min(1920,iw)':-2" -c:v libvpx-vp9 -crf 34 -b:v 0 -row-mt 1 -c:a libopus -b:a 96k salida.webm
-```
+- El reproductor de Bunny avisa a la página cuánto se reprodujo (protocolo *player.js*, por `postMessage`). La página informa el avance a la API cada 15 segundos de video, al pausar y al terminar.
+- La API solo acepta que la posición avance al ritmo del tiempo real (hasta 2× más un margen), así que adelantar el video no sirve para saltear el módulo.
+- Cuando se vio el 90 % (`VIDEO_MINIMO_VISTO`), se habilita la evaluación. Si el módulo no tiene preguntas, queda aprobado.
+- El alumno puede volver a ver cualquier módulo aprobado mientras su acceso esté vigente.
 
-## `media/catalog.json`
+## Videos de ejemplo (desarrollo)
 
-```json
-{
-  "slug": "manejo-preventivo",
-  "titulo": "Manejo preventivo: estrategias, conocimiento y actitud",
-  "descripcion": "…",
-  "modulo": "Módulo 2 · Manejo preventivo",
-  "orden": 2,
-  "duracion_segundos": 600,
-  "miniatura": "manejo-preventivo.jpg",
-  "fuentes": [
-    { "archivo": "manejo-preventivo.mp4", "tipo": "video/mp4", "codecs": "avc1.640029, mp4a.40.2" },
-    { "archivo": "manejo-preventivo.webm", "tipo": "video/webm", "codecs": "vp9, opus" }
-  ],
-  "acceso": "general",
-  "publicado": true
-}
-```
-
-`miniatura` también puede ser una URL absoluta (`https://…`).
-
-## Producción: bucket S3 / Cloudflare R2
-
-1. Subí `media/videos/*` al bucket con el prefijo `videos/` (ver [despliegue.md](despliegue.md#3-videos-en-cloudflare-r2-o-aws-s3)).
-2. `STORAGE_DRIVER=s3` y las variables `S3_*`.
-3. El bucket debe ser **privado**: la API entrega URLs prefirmadas que vencen a las 2 horas. No hace falta configurar CORS en el bucket para reproducir con `<video>`.
-4. Agregá el origen del bucket en `VITE_MEDIA_ORIGINS` del frontend (Content-Security-Policy).
-
-## Accesos especiales
-
-```bash
-npm run access:extend -- persona@empresa.com 90                         # renovar 90 días más
-npm run access:grant  -- persona@empresa.com gestion-de-riesgos-viales  # habilitar un video restringido
-npm run access:grant  -- persona@empresa.com gestion-de-riesgos-viales --dias 30   # por 30 días
-npm run access:grant  -- persona@empresa.com gestion-de-riesgos-viales --quitar
-```
+Sin Bunny configurado, `npm run seed` carga seis módulos de ejemplo con videos cortos guardados en `backend/media` (MP4 H.264 + WebM VP9) que sirve la propia API con enlaces temporales. Se regeneran con `npm run media:samples --prefix backend` (requiere ffmpeg). No hace falta subirlos a producción.
 
 ## Nota sobre la protección
 
-Los enlaces temporales impiden compartir una URL que funcione para siempre o mirar los videos sin cuenta vigente. Como en cualquier sitio de video sin DRM, alguien con acceso podría grabar la pantalla; si en el futuro hiciera falta, el siguiente paso sería HLS cifrado o un servicio con DRM (Mux, Cloudflare Stream, Bunny Stream).
+Los enlaces firmados y la restricción por dominio evitan que los videos se compartan con un link, pero no son DRM: alguien con acceso vigente siempre podría grabar su pantalla. Si en algún momento hace falta más protección, Bunny ofrece DRM (MediaCage) como servicio adicional.

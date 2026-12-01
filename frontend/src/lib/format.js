@@ -21,3 +21,35 @@ export function formatDuration(totalSeconds = 0) {
 export const pluralDias = (n) => (n === 1 ? '1 día' : `${n} días`);
 
 export const firstName = (nombre = '') => nombre.trim().split(/\s+/)[0] || '';
+
+const moneyFormats = new Map();
+/** 2490 UYU → "$ 2.490" · 49 USD → "US$ 49" */
+export function formatMoney(monto, moneda = 'UYU') {
+  if (!moneyFormats.has(moneda)) {
+    moneyFormats.set(
+      moneda,
+      new Intl.NumberFormat('es-UY', { style: 'currency', currency: moneda, maximumFractionDigits: 2, minimumFractionDigits: 0 }),
+    );
+  }
+  return moneyFormats.get(moneda).format(monto ?? 0);
+}
+
+export const ROL_LABEL = { alumno: 'Alumno', instructor: 'Instructor', admin: 'Administrador' };
+
+/** 1500 s → "25 min" · 16200 s → "4 h 30 min" */
+export function formatLongDuration(totalSeconds = 0) {
+  const min = Math.max(1, Math.round(totalSeconds / 60));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+export const PAGO_ESTADO = {
+  pendiente: { label: 'Pendiente', tag: 'tag--amber' },
+  en_proceso: { label: 'En proceso', tag: 'tag--amber' },
+  aprobado: { label: 'Aprobado', tag: 'tag--green' },
+  rechazado: { label: 'Rechazado', tag: 'tag--red' },
+  cancelado: { label: 'Cancelado', tag: 'tag--muted' },
+  reembolsado: { label: 'Reembolsado', tag: 'tag--muted' },
+};

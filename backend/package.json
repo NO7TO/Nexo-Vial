@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "seed": "node src/scripts/seed.js",
     "seed:demo": "node src/scripts/seed.js --demo",
+    "curso:importar": "node src/scripts/import-content.js",
     "job:expire": "node src/jobs/run-expire.js",
     "access:extend": "node src/scripts/extend-access.js",
     "media:add": "node src/scripts/add-video.js",

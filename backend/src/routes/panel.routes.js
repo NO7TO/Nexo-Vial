@@ -50,7 +50,12 @@ const moduloPatch = z.object({
 });
 
 const ordenSchema = z.object({ ids: z.array(objectId).min(1).max(500) });
-const asignarVideoSchema = z.object({ bunny_id: z.string().trim().regex(/^[a-f0-9-]{36}$/i, 'Identificador de video de Bunny inválido.') });
+const asignarVideoSchema = z.object({
+  bunny_id: z
+    .string()
+    .trim()
+    .regex(/^[a-f0-9-]{36}$/i, 'Identificador de video de Bunny inválido.'),
+});
 
 const usuarioPatch = z.object({
   rol: z.enum(ROLES).optional(),
@@ -123,7 +128,11 @@ function toPreguntas(input) {
     _id: p.id ? new mongoose.Types.ObjectId(p.id) : new mongoose.Types.ObjectId(),
     enunciado: p.enunciado,
     explicacion: p.explicacion ?? '',
-    opciones: p.opciones.map((o) => ({ _id: o.id ? new mongoose.Types.ObjectId(o.id) : new mongoose.Types.ObjectId(), texto: o.texto, correcta: o.correcta })),
+    opciones: p.opciones.map((o) => ({
+      _id: o.id ? new mongoose.Types.ObjectId(o.id) : new mongoose.Types.ObjectId(),
+      texto: o.texto,
+      correcta: o.correcta,
+    })),
   }));
 }
 
@@ -210,7 +219,10 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     if (modulo.publicado) {
       const faltan = faltantesParaPublicar(modulo);
       if (faltan.length) {
-        throw new HttpError(409, `Para publicar el módulo falta ${faltan.join(' y ')}.`, { code: 'modulo_incompleto', details: { faltantes: faltan } });
+        throw new HttpError(409, `Para publicar el módulo falta ${faltan.join(' y ')}.`, {
+          code: 'modulo_incompleto',
+          details: { faltantes: faltan },
+        });
       }
     }
     await modulo.save();
@@ -284,7 +296,10 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     const search = typeof req.query.buscar === 'string' ? req.query.buscar.slice(0, 100) : '';
     const page = Math.max(1, Number.parseInt(String(req.query.pagina ?? '1'), 10) || 1);
     const data = await bunny.listVideos({ page, search });
-    const usados = await Modulo.find({ 'video.bunny_id': { $in: (data?.items ?? []).map((v) => v.guid) } }, { 'video.bunny_id': 1, orden: 1, titulo: 1 }).lean();
+    const usados = await Modulo.find(
+      { 'video.bunny_id': { $in: (data?.items ?? []).map((v) => v.guid) } },
+      { 'video.bunny_id': 1, orden: 1, titulo: 1 },
+    ).lean();
     const porVideo = new Map(usados.map((m) => [m.video.bunny_id, { id: String(m._id), orden: m.orden, titulo: m.titulo }]));
     res.json({
       total: data?.totalItems ?? 0,
@@ -313,11 +328,18 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     }
     const [total, alumnos, publicados] = await Promise.all([
       User.countDocuments(filtro),
-      User.find(filtro).sort({ creado_en: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      User.find(filtro)
+        .sort({ creado_en: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
       Modulo.find({ publicado: true }, { _id: 1 }).lean(),
     ]);
     const idsPublicados = new Set(publicados.map((m) => String(m._id)));
-    const progresos = await Progreso.find({ usuario: { $in: alumnos.map((a) => a._id) } }, { usuario: 1, modulo: 1, aprobado_en: 1, actualizado_en: 1 }).lean();
+    const progresos = await Progreso.find(
+      { usuario: { $in: alumnos.map((a) => a._id) } },
+      { usuario: 1, modulo: 1, aprobado_en: 1, actualizado_en: 1 },
+    ).lean();
     const porAlumno = new Map();
     for (const p of progresos) {
       const k = String(p.usuario);
@@ -331,7 +353,9 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
       pagina: page,
       paginas: Math.max(1, Math.ceil(total / limit)),
       modulos_publicados: idsPublicados.size,
-      alumnos: alumnos.map((a) => serializeUsuario(a, { avance: porAlumno.get(String(a._id)) ?? { aprobados: 0, ultima_actividad: null } })),
+      alumnos: alumnos.map((a) =>
+        serializeUsuario(a, { avance: porAlumno.get(String(a._id)) ?? { aprobados: 0, ultima_actividad: null } }),
+      ),
     });
   });
 
@@ -373,7 +397,11 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     }
     const [total, usuarios] = await Promise.all([
       User.countDocuments(filtro),
-      User.find(filtro).sort({ creado_en: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      User.find(filtro)
+        .sort({ creado_en: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
     ]);
     res.json({ total, pagina: page, paginas: Math.max(1, Math.ceil(total / limit)), usuarios: usuarios.map((u) => serializeUsuario(u)) });
   });
@@ -419,7 +447,10 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
   });
 
   router.get('/ajustes', admin, async (_req, res) => {
-    res.json({ ajustes: await getSettings(config), mercadopago: { habilitado: config.mercadopago.enabled, prueba: config.mercadopago.testMode } });
+    res.json({
+      ajustes: await getSettings(config),
+      mercadopago: { habilitado: config.mercadopago.enabled, prueba: config.mercadopago.testMode },
+    });
   });
 
   router.put('/ajustes', admin, validate(ajustesSchema), async (req, res) => {

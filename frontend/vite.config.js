@@ -1,13 +1,19 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Bunny Stream: reproductor (iframe), miniaturas (CDN *.b-cdn.net) y subida de videos desde el panel (TUS).
+const BUNNY_PLAYER = 'https://player.mediadelivery.net https://iframe.mediadelivery.net';
+const BUNNY_CDN = 'https://*.b-cdn.net';
+const BUNNY_UPLOAD = 'https://video.bunnycdn.com';
+
 /**
  * Inserta una Content-Security-Policy en el index.html del build, calculada a partir de
- * VITE_API_URL (origen de la API) y VITE_MEDIA_ORIGINS (p. ej. el bucket S3 de los videos).
+ * VITE_API_URL (origen de la API) y VITE_MEDIA_ORIGINS (orígenes extra de imágenes o videos).
+ * Debe coincidir con la que envía la API (helmet en backend/src/app.js).
  */
 function contentSecurityPolicy(env) {
   return {
-    name: 'sacsevi-csp',
+    name: 'nexovial-csp',
     apply: 'build',
     transformIndexHtml(html) {
       const api = env.VITE_API_URL || '/api';
@@ -20,9 +26,10 @@ function contentSecurityPolicy(env) {
         .join('');
       const policy = [
         "default-src 'self'",
-        `connect-src 'self'${apiOrigin}`,
-        `img-src 'self' data:${apiOrigin}${media}`,
-        `media-src 'self'${apiOrigin}${media}`,
+        `connect-src 'self' ${BUNNY_UPLOAD}${apiOrigin}`,
+        `img-src 'self' data: ${BUNNY_CDN}${apiOrigin}${media}`,
+        `media-src 'self' blob:${apiOrigin}${media}`,
+        `frame-src ${BUNNY_PLAYER}`,
         "font-src 'self'",
         "style-src 'self' 'unsafe-inline'",
         "script-src 'self'",
@@ -42,7 +49,7 @@ function contentSecurityPolicy(env) {
 function siteUrl(env) {
   const url = env.VITE_SITE_URL || process.env.RENDER_EXTERNAL_URL || '';
   return {
-    name: 'sacsevi-site-url',
+    name: 'nexovial-site-url',
     transformIndexHtml(html) {
       return html.replaceAll('__SITE_URL__', url.replace(/\/+$/, ''));
     },

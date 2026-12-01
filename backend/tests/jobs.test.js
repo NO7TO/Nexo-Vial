@@ -40,7 +40,15 @@ describe('tarea nocturna: desactivar usuarios expirados', () => {
     await crear('reciente@x.com', { fecha_expiracion: addDays(now, -5), activo: false });
     const modulo = await Modulo.create({ titulo: 'Módulo', orden: 1 });
     await Progreso.create({ usuario: viejo._id, modulo: modulo._id });
-    await Pago.create({ usuario: viejo._id, email: 'viejo@x.com', concepto: 'Curso', monto: 100, moneda: 'UYU', dias_acceso: 90, estado: 'aprobado' });
+    await Pago.create({
+      usuario: viejo._id,
+      email: 'viejo@x.com',
+      concepto: 'Curso',
+      monto: 100,
+      moneda: 'UYU',
+      dias_acceso: 90,
+      estado: 'aprobado',
+    });
 
     expect(await deactivateExpiredUsers({ now, purgeAfterDays: 365 })).toMatchObject({ eliminados: 1 });
     expect(await User.exists({ email: 'viejo@x.com' })).toBeNull();
@@ -96,18 +104,26 @@ describe('arranque en plataformas que se duermen (Render Free)', () => {
     }
   });
 
-  it('SEED_ON_START carga los módulos de ejemplo solo si la base no tiene módulos', async () => {
-    const { seedCatalogIfEmpty } = await import('../src/services/catalog.service.js');
-    const primera = await seedCatalogIfEmpty(silentLogger);
-    expect(primera.cargados).toBeGreaterThan(0);
+  it('SEED_ON_START carga el contenido del curso (en borrador) solo si la base no tiene módulos', async () => {
+    const { seedCourseIfEmpty } = await import('../src/services/catalog.service.js');
+    const primera = await seedCourseIfEmpty(silentLogger);
+    expect(primera.creados).toBeGreaterThan(0);
     const total = await Modulo.countDocuments();
-    expect(total).toBe(primera.cargados);
-    const ejemplo = await Modulo.findOne({ orden: 1 }).lean();
-    expect(ejemplo.publicado).toBe(true);
-    expect(ejemplo.preguntas.length).toBeGreaterThan(0);
-    expect(ejemplo.preguntas.every((p) => p.opciones.filter((o) => o.correcta).length === 1)).toBe(true);
-    expect(await seedCatalogIfEmpty(silentLogger)).toBeNull();
+    expect(total).toBe(primera.creados);
+    const primero = await Modulo.findOne({ orden: 1 }).lean();
+    expect(primero.publicado).toBe(false);
+    expect(primero.preguntas.every((p) => p.opciones.filter((o) => o.correcta).length === 1)).toBe(true);
+    expect(await seedCourseIfEmpty(silentLogger)).toBeNull();
     expect(await Modulo.countDocuments()).toBe(total);
+  });
+
+  it('los módulos de ejemplo (npm run seed) tienen video local y preguntas válidas', async () => {
+    const { syncCatalog } = await import('../src/services/catalog.service.js');
+    const { cargados } = await syncCatalog();
+    expect(cargados).toBeGreaterThan(0);
+    const ejemplo = await Modulo.findOne({ orden: 1 }).lean();
+    expect(ejemplo).toMatchObject({ publicado: true, video: { proveedor: 'local', estado: 'listo' } });
+    expect(ejemplo.preguntas.every((p) => p.opciones.filter((o) => o.correcta).length === 1)).toBe(true);
   });
 
   it('migración: el rol "usuario" de la versión anterior pasa a "alumno"', async () => {

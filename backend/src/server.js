@@ -5,7 +5,7 @@ import { createApp } from './app.js';
 import { createStorage } from './services/storage/index.js';
 import { createRedisStoreFactory } from './middleware/rateLimit.js';
 import { startExpirationScheduler } from './jobs/scheduler.js';
-import { seedCatalogIfEmpty } from './services/catalog.service.js';
+import { seedCourseIfEmpty } from './services/catalog.service.js';
 import { runMigrations } from './services/migrations.js';
 import { createLogger } from './utils/logger.js';
 
@@ -16,7 +16,7 @@ const logger = createLogger({ level: config.logLevel, json: config.isProduction 
 async function main() {
   await connectDB(config.mongodbUri, logger);
   await runMigrations(logger);
-  if (config.seedOnStart) await seedCatalogIfEmpty(logger);
+  if (config.seedOnStart) await seedCourseIfEmpty(logger);
 
   const storage = await createStorage(config);
   const redis = config.rateLimit.redisUrl ? await createRedisStoreFactory(config.rateLimit.redisUrl, logger) : null;

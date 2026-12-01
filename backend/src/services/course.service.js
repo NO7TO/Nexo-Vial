@@ -1,6 +1,6 @@
 // Lógica del curso: desbloqueo en orden, avance del video y corrección de las evaluaciones.
 // Las funciones puras (sin base de datos) están separadas para testearlas fácilmente.
-import { Modulo, Progreso, isStaff, MAX_INTENTOS_GUARDADOS } from '../models/index.js';
+import { Modulo, Progreso, isStaff, tieneEvaluacion, MAX_INTENTOS_GUARDADOS } from '../models/index.js';
 import { HttpError } from '../utils/httpError.js';
 
 export const ESTADO = Object.freeze({
@@ -64,13 +64,14 @@ export function serializeProgress(p) {
 /**
  * Estado de cada módulo para un usuario. Los alumnos avanzan en orden: un módulo se desbloquea
  * cuando aprobaron todos los anteriores. Instructores y administradores ven todo desbloqueado.
+ * Un módulo sin preguntas (sin evaluación) queda aprobado al terminar de ver el video.
  */
 export function buildCourseState(modulos, progresos, { staff = false } = {}) {
   const porModulo = new Map(progresos.map((p) => [String(p.modulo), p]));
   let anterioresAprobados = true;
   return modulos.map((modulo) => {
     const progreso = porModulo.get(String(modulo._id)) ?? null;
-    const aprobado = Boolean(progreso?.aprobado_en);
+    const aprobado = Boolean(progreso?.aprobado_en) || (!tieneEvaluacion(modulo) && Boolean(progreso?.video?.visto_en));
     const desbloqueado = staff || anterioresAprobados;
     let estado;
     if (aprobado) estado = ESTADO.APROBADO;
@@ -160,13 +161,30 @@ export async function findModuleState(user, moduloId) {
     const modulo = await Modulo.findById(moduloId).lean();
     if (!modulo) throw moduloNoEncontrado();
     const progreso = await Progreso.findOne({ usuario: user._id, modulo: modulo._id }).lean();
-    return { state: { modulo, progreso, estado: ESTADO.DISPONIBLE, desbloqueado: true }, anterior: null, siguiente: null, states, staff, vistaPrevia: true };
+    return {
+      state: { modulo, progreso, estado: ESTADO.DISPONIBLE, desbloqueado: true },
+      numero: modulo.orden,
+      anterior: null,
+      siguiente: null,
+      states,
+      staff,
+      vistaPrevia: true,
+    };
   }
   const state = states[index];
   if (!state.desbloqueado) {
     throw new HttpError(403, 'Primero tenés que aprobar los módulos anteriores.', { code: 'modulo_bloqueado' });
   }
-  return { state, anterior: states[index - 1] ?? null, siguiente: states[index + 1] ?? null, states, staff, vistaPrevia: false };
+  // `numero`: posición entre los módulos publicados (los borradores no cuentan para los alumnos).
+  return {
+    state,
+    numero: index + 1,
+    anterior: states[index - 1] ?? null,
+    siguiente: states[index + 1] ?? null,
+    states,
+    staff,
+    vistaPrevia: false,
+  };
 }
 
 export async function recordWatchProgress({ user, modulo, posicion, duracion, minimoVisto, now = new Date() }) {
@@ -186,6 +204,8 @@ export async function recordWatchProgress({ user, modulo, posicion, duracion, mi
     'video.ultima_actualizacion': now,
   };
   if (next.visto && !actual?.video?.visto_en) set['video.visto_en'] = now;
+  // Sin evaluación, ver el video alcanza para aprobar el módulo.
+  if (next.visto && !tieneEvaluacion(modulo) && !actual?.aprobado_en) set.aprobado_en = now;
   await Progreso.updateOne(filter, { $set: set }, { upsert: true });
   return { posicion_max: Math.floor(next.posicion_max), duracion: Math.round(next.duracion), video_visto: next.visto };
 }

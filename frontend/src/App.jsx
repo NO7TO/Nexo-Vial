@@ -9,10 +9,31 @@ import Privacy from './pages/Privacy.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 // Las páginas públicas van en el bundle principal (se pueden abrir directo desde un enlace);
-// las del panel privado se cargan bajo demanda.
-const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
-const VideoPage = lazy(() => import('./pages/VideoPage.jsx'));
+// el curso y el panel se cargan bajo demanda.
+const Curso = lazy(() => import('./pages/Curso.jsx'));
+const Modulo = lazy(() => import('./pages/Modulo.jsx'));
+const Pago = lazy(() => import('./pages/Pago.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
+
+const PanelLayout = lazy(() => import('./pages/panel/PanelLayout.jsx'));
+const PanelResumen = lazy(() => import('./pages/panel/Resumen.jsx'));
+const PanelModulos = lazy(() => import('./pages/panel/Modulos.jsx'));
+const PanelModuloEditor = lazy(() => import('./pages/panel/ModuloEditor.jsx'));
+const PanelAlumnos = lazy(() => import('./pages/panel/Alumnos.jsx'));
+const PanelAlumno = lazy(() => import('./pages/panel/Alumno.jsx'));
+const PanelUsuarios = lazy(() => import('./pages/panel/Usuarios.jsx'));
+const PanelPagos = lazy(() => import('./pages/panel/Pagos.jsx'));
+const PanelAjustes = lazy(() => import('./pages/panel/Ajustes.jsx'));
+
+const STAFF = ['instructor', 'admin'];
+const ADMIN = ['admin'];
+
+const privada = (element) => <RequireAuth>{element}</RequireAuth>;
+const soloAdmin = (element) => (
+  <RequireAuth roles={ADMIN} fallback="/panel">
+    {element}
+  </RequireAuth>
+);
 
 export default function App() {
   return (
@@ -22,30 +43,31 @@ export default function App() {
         <Route path="ingresar" element={<Login />} />
         <Route path="registro" element={<Register />} />
         <Route path="privacidad" element={<Privacy />} />
+
+        <Route path="app" element={privada(<Curso />)} />
+        <Route path="app/modulos/:id" element={privada(<Modulo />)} />
+        <Route path="app/pago" element={privada(<Pago />)} />
+        <Route path="app/cuenta" element={privada(<Account />)} />
+
         <Route
-          path="app"
+          path="panel"
           element={
-            <RequireAuth>
-              <Dashboard />
+            <RequireAuth roles={STAFF}>
+              <PanelLayout />
             </RequireAuth>
           }
-        />
-        <Route
-          path="app/videos/:id"
-          element={
-            <RequireAuth>
-              <VideoPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="app/cuenta"
-          element={
-            <RequireAuth>
-              <Account />
-            </RequireAuth>
-          }
-        />
+        >
+          <Route index element={<PanelResumen />} />
+          <Route path="modulos" element={<PanelModulos />} />
+          <Route path="modulos/:id" element={<PanelModuloEditor />} />
+          <Route path="alumnos" element={<PanelAlumnos />} />
+          <Route path="alumnos/:id" element={<PanelAlumno />} />
+          <Route path="usuarios" element={soloAdmin(<PanelUsuarios />)} />
+          <Route path="pagos" element={soloAdmin(<PanelPagos />)} />
+          <Route path="ajustes" element={soloAdmin(<PanelAjustes />)} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -5,18 +5,19 @@ import { Icon } from './Icon.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 const LANDING_LINKS = [
-  { href: '/#servicios', label: 'Servicios' },
-  { href: '/#metodo', label: 'Método' },
-  { href: '/#plataforma', label: 'Capacitación online' },
+  { href: '/#nosotros', label: 'Nosotros' },
+  { href: '/#curso', label: 'El curso' },
+  { href: '/#programa', label: 'Programa' },
+  { href: '/#preguntas', label: 'Preguntas' },
   { href: '/#contacto', label: 'Contacto' },
 ];
 
 export function SiteHeader() {
-  const { user, status, logout } = useAuth();
+  const { user, status, logout, isStaff } = useAuth();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const inApp = location.pathname.startsWith('/app');
+  const inApp = location.pathname.startsWith('/app') || location.pathname.startsWith('/panel');
 
   // Cierra el menú móvil al navegar.
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
@@ -32,7 +33,7 @@ export function SiteHeader() {
         Saltar al contenido
       </a>
       <div className="container site-header__inner">
-        <Link to={user ? '/app' : '/'} className="site-header__brand" aria-label="SACSEVI, ir al inicio">
+        <Link to={user ? '/app' : '/'} className="site-header__brand" aria-label="Nexo Vial, ir al inicio">
           <Logo />
         </Link>
 
@@ -52,9 +53,14 @@ export function SiteHeader() {
             <ul className="site-nav__links">
               <li>
                 <NavLink to="/app" end>
-                  Mis videos
+                  Mi curso
                 </NavLink>
               </li>
+              {isStaff ? (
+                <li>
+                  <NavLink to="/panel">Panel</NavLink>
+                </li>
+              ) : null}
               <li>
                 <NavLink to="/app/cuenta">Mi cuenta</NavLink>
               </li>
@@ -71,18 +77,18 @@ export function SiteHeader() {
 
           <div className="site-nav__actions">
             {status === 'loading' ? (
-              // Verificando una sesión recordada: mostramos el acceso al panel sin parpadeos.
+              // Verificando una sesión recordada: mostramos el acceso al curso sin parpadeos.
               <Link className="btn btn--primary btn--sm" to="/app">
-                Mis videos
+                Mi curso
               </Link>
             ) : user ? (
               <>
                 {!inApp ? (
                   <Link className="btn btn--primary btn--sm" to="/app">
-                    Mis videos
+                    Mi curso
                   </Link>
                 ) : null}
-                <button type="button" className="btn btn--ghost btn--sm" onClick={handleLogout}>
+                <button type="button" className="btn btn--outline btn--sm" onClick={handleLogout}>
                   Salir
                 </button>
               </>

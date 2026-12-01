@@ -77,14 +77,20 @@ export function createMercadoPagoService(config, { fetchImpl = globalThis.fetch 
         signal: AbortSignal.timeout(15_000),
       });
     } catch {
-      throw new HttpError(502, 'No pudimos comunicarnos con Mercado Pago. Probá de nuevo en un rato.', { code: 'mercadopago_sin_conexion' });
+      throw new HttpError(502, 'No pudimos comunicarnos con Mercado Pago. Probá de nuevo en un rato.', {
+        code: 'mercadopago_sin_conexion',
+      });
     }
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      throw new HttpError(res.status === 404 ? 404 : 502, res.status === 404 ? 'Mercado Pago no encontró ese pago.' : 'Mercado Pago respondió con un error.', {
-        code: res.status === 404 ? 'pago_no_encontrado' : 'mercadopago_error',
-        details: { status: res.status, mensaje: data?.message ?? null },
-      });
+      throw new HttpError(
+        res.status === 404 ? 404 : 502,
+        res.status === 404 ? 'Mercado Pago no encontró ese pago.' : 'Mercado Pago respondió con un error.',
+        {
+          code: res.status === 404 ? 'pago_no_encontrado' : 'mercadopago_error',
+          details: { status: res.status, mensaje: data?.message ?? null },
+        },
+      );
     }
     return data;
   }

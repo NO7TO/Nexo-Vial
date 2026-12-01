@@ -2,22 +2,22 @@
 
 ## 1. Crear el proyecto y las credenciales
 
-1. Entrá a <https://console.cloud.google.com/> con la cuenta de Google de SACSEVI y creá un proyecto (por ejemplo, `sacsevi-web`).
+1. Entrá a <https://console.cloud.google.com/> con la cuenta de Google de Nexo Vial y creá un proyecto (por ejemplo, `nexovial-web`).
 2. Abrí **Google Auth Platform** (<https://console.developers.google.com/auth/overview>) y tocá **Comenzar**:
-   - **Información de la app**: nombre `SACSEVI` y email de asistencia.
+   - **Información de la app**: nombre `Nexo Vial` y email de asistencia.
    - **Público (Audience)**: **Externo**.
    - **Información de contacto**: tu email.
 3. **Desarrollo de la marca (Branding)**:
-   - Página principal: `https://sacsevi.com`
-   - Política de privacidad: `https://sacsevi.com/privacidad`
-   - Dominios autorizados: `sacsevi.com`
+   - Página principal: `https://tu-dominio.com`
+   - Política de privacidad: `https://tu-dominio.com/privacidad`
+   - Dominios autorizados: `tu-dominio.com`
    - El logo es opcional; si lo subís, Google puede pedir verificar la marca antes de mostrarlo.
 4. **Acceso a los datos (Data access)**: agregá los alcances `openid`, `.../auth/userinfo.email` y `.../auth/userinfo.profile`. Son alcances básicos (no sensibles): no requieren la verificación de seguridad de Google.
 5. **Clientes** → **Crear cliente** → tipo **Aplicación web**:
-   - Nombre: `SACSEVI web`
+   - Nombre: `Nexo Vial web`
    - **URIs de redireccionamiento autorizados** (el flujo es del lado del servidor, no hacen falta "orígenes de JavaScript"):
      - Desarrollo: `http://localhost:5173/api/auth/google/callback`
-     - Producción: `https://api.sacsevi.com/api/auth/google/callback`
+     - Producción: `https://tu-dominio.com/api/auth/google/callback`
 6. Copiá el **ID de cliente** y el **secreto**. El secreto se muestra completo **una sola vez**: guardalo en un gestor de contraseñas. Si lo perdés, rotalo desde el cliente.
 7. **Público (Audience)** → **Publicar la app**. Mientras esté en modo "Prueba", solo pueden ingresar los usuarios de prueba que agregues ahí.
 
@@ -30,8 +30,8 @@ En `backend/.env` (o en las variables de entorno de Render/Heroku):
 ```env
 GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=GOCSPX-...
-GOOGLE_CALLBACK_URL=http://localhost:5173/api/auth/google/callback   # producción: https://api.sacsevi.com/api/auth/google/callback
-FRONTEND_URL=http://localhost:5173                                     # producción: https://sacsevi.com
+GOOGLE_CALLBACK_URL=http://localhost:5173/api/auth/google/callback   # producción: https://tu-dominio.com/api/auth/google/callback
+FRONTEND_URL=http://localhost:5173                                     # producción: https://tu-dominio.com
 ```
 
 El `GOOGLE_CALLBACK_URL` tiene que coincidir **exactamente** con uno de los URIs autorizados (si no, Google responde `redirect_uri_mismatch`). Sin estas variables la app funciona igual con email y contraseña, y el botón de Google avisa que no está disponible.
@@ -46,7 +46,7 @@ sequenceDiagram
   participant G as Google
   U->>W: Clic en "Continuar con Google"
   W->>A: GET /api/auth/google
-  A-->>U: 302 a accounts.google.com (state + code_challenge PKCE)<br/>+ cookie cifrada sacsevi_oauth (10 min)
+  A-->>U: 302 a accounts.google.com (state + code_challenge PKCE)<br/>+ cookie cifrada nexovial_oauth (10 min)
   U->>G: Elige la cuenta y acepta
   G-->>U: 302 a /api/auth/google/callback?code&state
   U->>A: GET /api/auth/google/callback

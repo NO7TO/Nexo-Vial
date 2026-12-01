@@ -31,7 +31,15 @@ describe('derechos RGPD: /api/account', () => {
     const modulo = await createModulo();
     const { agent, user } = await registerAndLogin(app);
     await Progreso.create({ usuario: user._id, modulo: modulo._id });
-    await Pago.create({ usuario: user._id, email: user.email, concepto: 'Curso', monto: 2490, moneda: 'UYU', dias_acceso: 90, estado: 'aprobado' });
+    await Pago.create({
+      usuario: user._id,
+      email: user.email,
+      concepto: 'Curso',
+      monto: 2490,
+      moneda: 'UYU',
+      dias_acceso: 90,
+      estado: 'aprobado',
+    });
 
     expect((await agent.delete('/api/account').send({})).status).toBe(400);
     const res = await agent.delete('/api/account').send({ confirmacion: 'ELIMINAR' });

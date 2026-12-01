@@ -48,7 +48,7 @@ const videoSchema = new mongoose.Schema(
 
 const moduloSchema = new mongoose.Schema(
   {
-    // Solo para los módulos que vienen de media/catalog.json (sincronización por slug).
+    // Solo para los módulos que vienen de src/content/curso.js o media/catalog.json (sincronización por slug).
     slug: { type: String, lowercase: true, trim: true, match: /^[a-z0-9-]+$/ },
     orden: { type: Number, required: true, min: 1 },
     titulo: { type: String, required: true, trim: true, maxlength: 140 },
@@ -81,12 +81,18 @@ export function videoListo(modulo) {
   return false;
 }
 
-/** Motivos por los que un módulo todavía no se puede publicar (vacío = se puede). */
+/**
+ * Motivos por los que un módulo todavía no se puede publicar (vacío = se puede).
+ * Las preguntas son opcionales: un módulo sin evaluación se aprueba al terminar de ver el video
+ * (sirve cuando una misma evaluación cubre dos videos seguidos).
+ */
 export function faltantesParaPublicar(modulo) {
   const faltan = [];
   if (!videoListo(modulo)) faltan.push('un video listo para reproducir');
-  if (!modulo.preguntas?.length) faltan.push('al menos una pregunta');
   return faltan;
 }
+
+/** Un módulo sin preguntas no tiene evaluación: se aprueba al ver el video. */
+export const tieneEvaluacion = (modulo) => Boolean(modulo?.preguntas?.length);
 
 export const Modulo = mongoose.models.Modulo ?? mongoose.model('Modulo', moduloSchema);

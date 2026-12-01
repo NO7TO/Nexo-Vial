@@ -22,14 +22,20 @@ import {
 import { videoListo } from '../models/Modulo.js';
 
 const progresoSchema = z.object({
-  posicion: z.coerce.number().min(0).max(24 * 3600),
-  duracion: z.coerce.number().min(0).max(24 * 3600).optional().default(0),
+  posicion: z.coerce
+    .number()
+    .min(0)
+    .max(24 * 3600),
+  duracion: z.coerce
+    .number()
+    .min(0)
+    .max(24 * 3600)
+    .optional()
+    .default(0),
 });
 
 const evaluacionSchema = z.object({
-  respuestas: z
-    .array(z.object({ pregunta: z.string().regex(/^[a-f0-9]{24}$/i), opcion: z.string().regex(/^[a-f0-9]{24}$/i) }))
-    .max(100),
+  respuestas: z.array(z.object({ pregunta: z.string().regex(/^[a-f0-9]{24}$/i), opcion: z.string().regex(/^[a-f0-9]{24}$/i) })).max(100),
 });
 
 /** URL pública de esta API: PUBLIC_API_URL o, si no está, la del propio request. */
@@ -61,7 +67,8 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
     const baseUrl = resolveBaseUrl(req, config);
     res.json({
       curso: { ...ajustes, pagos_habilitados: config.mercadopago.enabled && ajustes.precio > 0 },
-      modulos: modulos.map((m) => serializeModuleSummary(m, { storage, baseUrl })),
+      // El número que ve el alumno es la posición entre los publicados, no el orden interno.
+      modulos: modulos.map((m, i) => ({ ...serializeModuleSummary(m, { storage, baseUrl }), orden: i + 1 })),
     });
   });
 
@@ -73,8 +80,9 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
     res.json({
       acceso,
       resumen: summarizeCourse(states),
-      modulos: states.map((s) => ({
+      modulos: states.map((s, i) => ({
         ...serializeModuleSummary(s.modulo, { storage, baseUrl }),
+        orden: i + 1,
         estado: acceso.tiene_acceso ? s.estado : s.estado === ESTADO.APROBADO ? ESTADO.APROBADO : ESTADO.BLOQUEADO,
         progreso: serializeProgress(s.progreso),
       })),
@@ -85,12 +93,13 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
 
   // Un módulo: datos, preguntas (sin las respuestas correctas) y avance.
   router.get('/modulos/:id', async (req, res) => {
-    const { state, anterior, siguiente, states, vistaPrevia } = await findModuleState(req.user, req.params.id);
+    const { state, numero, anterior, siguiente, states, vistaPrevia } = await findModuleState(req.user, req.params.id);
     const m = state.modulo;
     const baseUrl = resolveBaseUrl(req, config);
     res.json({
       modulo: {
         ...serializeModuleSummary(m, { storage, baseUrl }),
+        orden: numero,
         estado: state.estado,
         video_disponible: videoListo(m),
         minimo_aprobacion: m.minimo_aprobacion,
@@ -99,9 +108,9 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
         vista_previa: vistaPrevia,
         publicado: m.publicado,
       },
-      anterior: anterior ? { id: String(anterior.modulo._id), orden: anterior.modulo.orden, titulo: anterior.modulo.titulo } : null,
+      anterior: anterior ? { id: String(anterior.modulo._id), orden: numero - 1, titulo: anterior.modulo.titulo } : null,
       siguiente: siguiente
-        ? { id: String(siguiente.modulo._id), orden: siguiente.modulo.orden, titulo: siguiente.modulo.titulo, desbloqueado: siguiente.desbloqueado }
+        ? { id: String(siguiente.modulo._id), orden: numero + 1, titulo: siguiente.modulo.titulo, desbloqueado: siguiente.desbloqueado }
         : null,
       resumen: summarizeCourse(states),
     });
@@ -150,7 +159,7 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
 
   // Evaluación del módulo: se corrige acá; las respuestas correctas nunca viajan antes al navegador.
   router.post('/modulos/:id/evaluacion', validate(evaluacionSchema), async (req, res) => {
-    const { state, siguiente, staff } = await findModuleState(req.user, req.params.id);
+    const { state, numero, siguiente, staff } = await findModuleState(req.user, req.params.id);
     const m = state.modulo;
     if (!m.preguntas?.length) throw new HttpError(409, 'Este módulo todavía no tiene preguntas.', { code: 'sin_preguntas' });
     if (!staff && !state.progreso?.video?.visto_en) {
@@ -178,7 +187,7 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
           : { pregunta: d.pregunta, correcta: d.correcta },
       ),
       progreso: serializeProgress(progreso),
-      siguiente: siguiente ? { id: String(siguiente.modulo._id), orden: siguiente.modulo.orden, titulo: siguiente.modulo.titulo } : null,
+      siguiente: siguiente ? { id: String(siguiente.modulo._id), orden: numero + 1, titulo: siguiente.modulo.titulo } : null,
       resumen: summarizeCourse(states),
     });
   });

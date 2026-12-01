@@ -139,11 +139,67 @@ describe('recorrido de un alumno', () => {
     expect(r1.body).toEqual({ posicion_max: 15, duracion: 20, video_visto: false });
 
     // Pasan 10 segundos reales: ahora sí llega al final.
-    await Progreso.updateOne({ usuario: alumno._id, modulo: m1._id }, { $set: { 'video.ultima_actualizacion': new Date(Date.now() - 10_000) } });
+    await Progreso.updateOne(
+      { usuario: alumno._id, modulo: m1._id },
+      { $set: { 'video.ultima_actualizacion': new Date(Date.now() - 10_000) } },
+    );
     const r2 = await agent.post(`/api/curso/modulos/${m1.id}/progreso`).send({ posicion: 20, duracion: 20 });
     expect(r2.body).toEqual({ posicion_max: 20, duracion: 20, video_visto: true });
     const estado = await agent.get('/api/curso/estado');
     expect(estado.body.modulos[0].estado).toBe('evaluacion');
+  });
+});
+
+describe('numeración para los alumnos', () => {
+  it('los módulos se numeran entre los publicados: un borrador intermedio no deja huecos', async () => {
+    const m1 = await createModulo({ orden: 1, titulo: 'Uno' });
+    await createModulo({ orden: 2, titulo: 'Borrador', publicado: false });
+    const m3 = await createModulo({ orden: 3, titulo: 'Tres' });
+    const alumno = await createUser();
+    const agent = agentAs(app, config, alumno);
+
+    const publico = await request(app).get('/api/curso');
+    expect(publico.body.modulos.map((m) => [m.titulo, m.orden])).toEqual([
+      ['Uno', 1],
+      ['Tres', 2],
+    ]);
+    const estado = await agent.get('/api/curso/estado');
+    expect(estado.body.modulos.map((m) => m.orden)).toEqual([1, 2]);
+    const detalle = await agent.get(`/api/curso/modulos/${m1.id}`);
+    expect(detalle.body.modulo.orden).toBe(1);
+    expect(detalle.body.siguiente).toMatchObject({ id: m3.id, orden: 2 });
+  });
+});
+
+describe('módulos sin evaluación', () => {
+  it('se aprueban al terminar de ver el video y desbloquean el siguiente', async () => {
+    const m1 = await createModulo({ orden: 1, titulo: 'Solo video', preguntas: [] });
+    const m2 = await createModulo({ orden: 2, titulo: 'Con preguntas' });
+    const alumno = await createUser();
+    const agent = agentAs(app, config, alumno);
+
+    const detalle = await agent.get(`/api/curso/modulos/${m1.id}`);
+    expect(detalle.body.modulo.preguntas).toEqual([]);
+    expect(detalle.body.siguiente).toMatchObject({ id: m2.id, desbloqueado: false });
+
+    await agent.post(`/api/curso/modulos/${m1.id}/progreso`).send({ posicion: 15, duracion: 20 });
+    await Progreso.updateOne(
+      { usuario: alumno._id, modulo: m1._id },
+      { $set: { 'video.ultima_actualizacion': new Date(Date.now() - 10_000) } },
+    );
+    const fin = await agent.post(`/api/curso/modulos/${m1.id}/progreso`).send({ posicion: 20, duracion: 20 });
+    expect(fin.body.video_visto).toBe(true);
+
+    const progreso = await Progreso.findOne({ usuario: alumno._id, modulo: m1._id }).lean();
+    expect(progreso.aprobado_en).toBeInstanceOf(Date);
+    const estado = await agent.get('/api/curso/estado');
+    expect(estado.body.modulos.map((m) => m.estado)).toEqual(['aprobado', 'disponible']);
+    expect((await agent.get(`/api/curso/modulos/${m2.id}`)).status).toBe(200);
+
+    // No hay evaluación para responder.
+    const evaluacion = await agent.post(`/api/curso/modulos/${m1.id}/evaluacion`).send({ respuestas: [] });
+    expect(evaluacion.status).toBe(409);
+    expect(evaluacion.body.error.code).toBe('sin_preguntas');
   });
 });
 
@@ -181,11 +237,15 @@ describe('reproducción', () => {
 
   it('con Bunny Stream devuelve la URL firmada del reproductor', async () => {
     const { app: appBunny, config: configBunny } = makeApp({ BUNNY_LIBRARY_ID: '777', BUNNY_API_KEY: 'k', BUNNY_TOKEN_KEY: 'tk' });
-    const m = await createModulo({ video: { proveedor: 'bunny', bunny_id: '11111111-2222-3333-4444-555555555555', estado: 'listo', duracion_segundos: 600 } });
+    const m = await createModulo({
+      video: { proveedor: 'bunny', bunny_id: '11111111-2222-3333-4444-555555555555', estado: 'listo', duracion_segundos: 600 },
+    });
     const alumno = await createUser();
     const res = await agentAs(appBunny, configBunny, alumno).get(`/api/curso/modulos/${m.id}/reproduccion`);
     expect(res.body.tipo).toBe('bunny');
-    expect(res.body.embed_url).toMatch(/^https:\/\/player\.mediadelivery\.net\/embed\/777\/11111111-2222-3333-4444-555555555555\?token=[a-f0-9]{64}&expires=\d+/);
+    expect(res.body.embed_url).toMatch(
+      /^https:\/\/player\.mediadelivery\.net\/embed\/777\/11111111-2222-3333-4444-555555555555\?token=[a-f0-9]{64}&expires=\d+/,
+    );
   });
 
   it('un módulo con el video todavía procesándose no se puede reproducir', async () => {

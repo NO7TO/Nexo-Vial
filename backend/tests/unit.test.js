@@ -2,7 +2,14 @@ import { describe, it, expect } from 'vitest';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { checkUserAccess, MOTIVO } from '../src/services/access.service.js';
-import { buildCourseState, summarizeCourse, nextWatchState, gradeAnswers, sanitizeQuestions, ESTADO } from '../src/services/course.service.js';
+import {
+  buildCourseState,
+  summarizeCourse,
+  nextWatchState,
+  gradeAnswers,
+  sanitizeQuestions,
+  ESTADO,
+} from '../src/services/course.service.js';
 import { verifyMercadoPagoSignature, mapPaymentStatus } from '../src/services/mercadopago.service.js';
 import { createBunnyService, bunnyStatusToEstado } from '../src/services/bunny.service.js';
 import { faltantesParaPublicar } from '../src/models/Modulo.js';
@@ -46,7 +53,11 @@ describe('checkUserAccess (checkAccess)', () => {
   });
 
   it('un alumno que todavía no compró el curso no tiene acceso', () => {
-    expect(checkUserAccess(user({ fecha_expiracion: null }), NOW)).toMatchObject({ tiene_acceso: false, motivo: MOTIVO.SIN_COMPRA, fecha_expiracion: null });
+    expect(checkUserAccess(user({ fecha_expiracion: null }), NOW)).toMatchObject({
+      tiene_acceso: false,
+      motivo: MOTIVO.SIN_COMPRA,
+      fecha_expiracion: null,
+    });
   });
 
   it('un alumno vencido y desactivado por la tarea nocturna figura como expirado', () => {
@@ -60,13 +71,23 @@ describe('checkUserAccess (checkAccess)', () => {
 
 describe('curso: desbloqueo en orden', () => {
   const id = () => new mongoose.Types.ObjectId();
-  const modulos = [{ _id: id() }, { _id: id() }, { _id: id() }];
+  const modulos = [
+    { _id: id(), preguntas: [{}] },
+    { _id: id(), preguntas: [{}] },
+    { _id: id(), preguntas: [{}] },
+  ];
   const prog = (m, data) => ({ modulo: m._id, ...data });
 
   it('un alumno nuevo solo tiene desbloqueado el primer módulo', () => {
     const s = buildCourseState(modulos, []);
     expect(s.map((x) => x.estado)).toEqual([ESTADO.DISPONIBLE, ESTADO.BLOQUEADO, ESTADO.BLOQUEADO]);
-    expect(summarizeCourse(s)).toMatchObject({ total: 3, aprobados: 0, porcentaje: 0, completo: false, modulo_actual: String(modulos[0]._id) });
+    expect(summarizeCourse(s)).toMatchObject({
+      total: 3,
+      aprobados: 0,
+      porcentaje: 0,
+      completo: false,
+      modulo_actual: String(modulos[0]._id),
+    });
   });
 
   it('aprobar un módulo desbloquea el siguiente; ver el video deja la evaluación pendiente', () => {
@@ -80,12 +101,24 @@ describe('curso: desbloqueo en orden', () => {
     expect(s[2].desbloqueado).toBe(false);
   });
 
+  it('un módulo sin evaluación queda aprobado al terminar el video', () => {
+    const conVideoSolo = [modulos[0], { _id: id(), preguntas: [] }, modulos[2]];
+    const s = buildCourseState(conVideoSolo, [
+      prog(conVideoSolo[0], { aprobado_en: NOW }),
+      prog(conVideoSolo[1], { video: { visto_en: NOW } }),
+    ]);
+    expect(s.map((x) => x.estado)).toEqual([ESTADO.APROBADO, ESTADO.APROBADO, ESTADO.DISPONIBLE]);
+  });
+
   it('instructores y admins ven todo desbloqueado', () => {
     expect(buildCourseState(modulos, [], { staff: true }).every((x) => x.desbloqueado)).toBe(true);
   });
 
   it('curso completo', () => {
-    const s = buildCourseState(modulos, modulos.map((m) => prog(m, { aprobado_en: NOW })));
+    const s = buildCourseState(
+      modulos,
+      modulos.map((m) => prog(m, { aprobado_en: NOW })),
+    );
     expect(summarizeCourse(s)).toMatchObject({ aprobados: 3, porcentaje: 100, completo: true, modulo_actual: null });
   });
 });
@@ -142,7 +175,10 @@ describe('curso: corrección de evaluaciones', () => {
   it('respuestas faltantes o de otra pregunta cuentan como incorrectas', () => {
     const otra = String(modulo.preguntas[1].opciones[2]._id);
     const r = gradeAnswers(modulo, [{ pregunta: String(modulo.preguntas[0]._id), opcion: otra }]);
-    expect(r.detalle.map((d) => [d.opcion, d.correcta])).toEqual([[null, false], [null, false]]);
+    expect(r.detalle.map((d) => [d.opcion, d.correcta])).toEqual([
+      [null, false],
+      [null, false],
+    ]);
   });
 
   it('las preguntas que ve el alumno no dicen cuál es la correcta', () => {
@@ -151,8 +187,9 @@ describe('curso: corrección de evaluaciones', () => {
     expect(json).not.toContain('explicacion');
   });
 
-  it('un módulo se publica solo con video listo y al menos una pregunta', () => {
-    expect(faltantesParaPublicar({ video: { proveedor: 'ninguno' }, preguntas: [] })).toHaveLength(2);
+  it('un módulo se publica solo con el video listo (las preguntas son opcionales)', () => {
+    expect(faltantesParaPublicar({ video: { proveedor: 'ninguno' }, preguntas: [] })).toEqual(['un video listo para reproducir']);
+    expect(faltantesParaPublicar({ video: { proveedor: 'local', fuentes: [{ archivo: 'a.mp4' }] }, preguntas: [] })).toEqual([]);
     expect(faltantesParaPublicar({ video: { proveedor: 'bunny', bunny_id: 'x', estado: 'procesando' }, preguntas: [{}] })).toEqual([
       'un video listo para reproducir',
     ]);
@@ -196,7 +233,13 @@ describe('Mercado Pago: firma de los webhooks', () => {
 });
 
 describe('Bunny Stream', () => {
-  const config = testConfig({ BUNNY_LIBRARY_ID: '12345', BUNNY_API_KEY: 'api-key', BUNNY_TOKEN_KEY: 'token-key', BUNNY_CDN_HOSTNAME: 'vz-abc.b-cdn.net', BUNNY_WEBHOOK_SECRET: 'read-only-key' });
+  const config = testConfig({
+    BUNNY_LIBRARY_ID: '12345',
+    BUNNY_API_KEY: 'api-key',
+    BUNNY_TOKEN_KEY: 'token-key',
+    BUNNY_CDN_HOSTNAME: 'vz-abc.b-cdn.net',
+    BUNNY_WEBHOOK_SECRET: 'read-only-key',
+  });
   const bunny = createBunnyService(config);
   const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -214,7 +257,12 @@ describe('Bunny Stream', () => {
     const { endpoint, headers } = bunny.uploadCredentials('video-1', { now, expiresInSeconds: 3600 });
     const expire = Math.floor(now / 1000) + 3600;
     expect(endpoint).toBe('https://video.bunnycdn.com/tusupload');
-    expect(headers).toEqual({ AuthorizationSignature: sha256(`12345api-key${expire}video-1`), AuthorizationExpire: String(expire), VideoId: 'video-1', LibraryId: '12345' });
+    expect(headers).toEqual({
+      AuthorizationSignature: sha256(`12345api-key${expire}video-1`),
+      AuthorizationExpire: String(expire),
+      VideoId: 'video-1',
+      LibraryId: '12345',
+    });
   });
 
   it('firma del webhook (HMAC-SHA256 del cuerpo crudo con la Read-only API key)', () => {
@@ -225,9 +273,18 @@ describe('Bunny Stream', () => {
   });
 
   it('estado de codificación y miniatura', () => {
-    expect([0, 1, 2, 4, 5, 6].map((status) => bunnyStatusToEstado({ status }))).toEqual(['subiendo', 'procesando', 'procesando', 'listo', 'error', 'error']);
+    expect([0, 1, 2, 4, 5, 6].map((status) => bunnyStatusToEstado({ status }))).toEqual([
+      'subiendo',
+      'procesando',
+      'procesando',
+      'listo',
+      'error',
+      'error',
+    ]);
     expect(bunnyStatusToEstado({ status: 3, availableResolutions: '360p,720p' })).toBe('listo');
-    expect(bunny.thumbnailUrl({ guid: 'video-1', thumbnailFileName: 'thumbnail.jpg' })).toBe('https://vz-abc.b-cdn.net/video-1/thumbnail.jpg');
+    expect(bunny.thumbnailUrl({ guid: 'video-1', thumbnailFileName: 'thumbnail.jpg' })).toBe(
+      'https://vz-abc.b-cdn.net/video-1/thumbnail.jpg',
+    );
   });
 });
 
@@ -291,8 +348,8 @@ describe('configuración', () => {
   });
 
   it('el callback de Google se deriva de PUBLIC_API_URL', () => {
-    expect(testConfig({ PUBLIC_API_URL: 'https://api.sacsevi.com/' }).google.callbackUrl).toBe(
-      'https://api.sacsevi.com/api/auth/google/callback',
+    expect(testConfig({ PUBLIC_API_URL: 'https://api.nexovial.com/' }).google.callbackUrl).toBe(
+      'https://api.nexovial.com/api/auth/google/callback',
     );
   });
 
@@ -301,15 +358,17 @@ describe('configuración', () => {
   });
 
   it('en Render, con STATIC_DIR y sin FRONTEND_URL, usa la URL pública del servicio', () => {
-    const render = { STATIC_DIR: '../frontend/dist', RENDER_EXTERNAL_URL: 'https://sacsevi.onrender.com' };
+    const render = { STATIC_DIR: '../frontend/dist', RENDER_EXTERNAL_URL: 'https://nexovial.onrender.com' };
     const c = testConfig({ ...render, FRONTEND_URL: '' });
-    expect(c.frontendUrl).toBe('https://sacsevi.onrender.com');
-    expect(c.allowedOrigins).toEqual(['https://sacsevi.onrender.com']);
-    expect(c.google.callbackUrl).toBe('https://sacsevi.onrender.com/api/auth/google/callback');
+    expect(c.frontendUrl).toBe('https://nexovial.onrender.com');
+    expect(c.allowedOrigins).toEqual(['https://nexovial.onrender.com']);
+    expect(c.google.callbackUrl).toBe('https://nexovial.onrender.com/api/auth/google/callback');
 
     // Una FRONTEND_URL explícita (p. ej. el dominio propio) tiene prioridad
-    expect(testConfig({ ...render, FRONTEND_URL: 'https://sacsevi.com' }).frontendUrl).toBe('https://sacsevi.com');
+    expect(testConfig({ ...render, FRONTEND_URL: 'https://nexovial.com' }).frontendUrl).toBe('https://nexovial.com');
     // Sin STATIC_DIR (frontend en otro servicio) no se adivina nada
-    expect(testConfig({ RENDER_EXTERNAL_URL: render.RENDER_EXTERNAL_URL, FRONTEND_URL: undefined }).frontendUrl).toBe('http://localhost:5173');
+    expect(testConfig({ RENDER_EXTERNAL_URL: render.RENDER_EXTERNAL_URL, FRONTEND_URL: undefined }).frontendUrl).toBe(
+      'http://localhost:5173',
+    );
   });
 });

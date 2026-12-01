@@ -1,16 +1,18 @@
 // Datos institucionales que se muestran en la landing, el pie y la política de privacidad.
 // ⚠ Completá los valores marcados con "COMPLETAR" antes de publicar el sitio.
+// El precio, la moneda y los días de acceso del curso se cambian desde el panel de admin (Ajustes).
 export const SITE = {
-  marca: 'S.A.C.SE.VI.',
-  nombreCorto: 'SACSEVI',
-  nombreCompleto: 'Servicio de Asesoramiento y Capacitación en Seguridad Vial',
-  diasDeAcceso: 90,
+  marca: 'Nexo Vial',
+  nombreCorto: 'Nexo Vial',
+  bajada: 'Instituto de Formación Vial',
+  nombreCompleto: 'Nexo Vial · Instituto de Formación Vial',
+  eslogan: 'Unimos experiencia, impulsamos el futuro vial',
 
   contacto: {
-    email: 'contacto@sacsevi.example', // COMPLETAR
+    email: 'contacto@nexovial.example', // COMPLETAR
     telefono: '', // COMPLETAR, ej. '+598 99 123 456'
     whatsapp: '', // COMPLETAR, solo números con código de país, ej. '59899123456'
-    ciudad: '', // COMPLETAR, ej. 'Montevideo, Uruguay'
+    ciudad: 'Uruguay', // COMPLETAR, ej. 'Montevideo, Uruguay'
   },
 
   // Dejá vacío lo que no uses: solo se muestran las redes con URL.
@@ -23,13 +25,16 @@ export const SITE = {
 
   // Datos del responsable del tratamiento para la Política de privacidad.
   legal: {
-    razonSocial: '[Razón social de SACSEVI]', // COMPLETAR
-    identificacionFiscal: '[RUT / CIF]', // COMPLETAR
+    razonSocial: '[Razón social de Nexo Vial]', // COMPLETAR
+    identificacionFiscal: '[RUT]', // COMPLETAR
     domicilio: '[Domicilio legal]', // COMPLETAR
-    emailPrivacidad: 'privacidad@sacsevi.example', // COMPLETAR
-    actualizada: '15 de octubre de 2026',
+    emailPrivacidad: 'privacidad@nexovial.example', // COMPLETAR
+    actualizada: '1 de diciembre de 2026',
   },
 };
 
-export const contactHref = `mailto:${SITE.contacto.email}?subject=${encodeURIComponent('Consulta desde el sitio de SACSEVI')}`;
-export const renewHref = `mailto:${SITE.contacto.email}?subject=${encodeURIComponent('Renovación de acceso a los videos de SACSEVI')}`;
+const mailto = (asunto) => `mailto:${SITE.contacto.email}?subject=${encodeURIComponent(asunto)}`;
+
+export const contactHref = mailto('Consulta desde el sitio de Nexo Vial');
+export const groupHref = mailto('Capacitación para el equipo de mi escuela de conducir');
+export const helpHref = mailto('Ayuda con mi cuenta de Nexo Vial');

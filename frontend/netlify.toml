@@ -10,7 +10,7 @@
 # En ese caso usá VITE_API_URL=/api y GOOGLE_CALLBACK_URL=https://<tu-sitio>.netlify.app/api/auth/google/callback
 # [[redirects]]
 #   from = "/api/*"
-#   to = "https://sacsevi-api.onrender.com/api/:splat"
+#   to = "https://nexovial-api.onrender.com/api/:splat"
 #   status = 200
 #   force = true
 

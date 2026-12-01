@@ -1,169 +1,121 @@
-# SACSEVI · Plataforma de videos con acceso temporal
+# Nexo Vial · Instituto de Formación Vial
 
-Landing page de **S.A.C.SE.VI.** (Servicio de Asesoramiento y Capacitación en Seguridad Vial) + plataforma donde cada persona que se registra —con email y contraseña o con Google— accede a la serie de videos de capacitación durante **90 días**.
+Sitio de **Nexo Vial** y plataforma del curso online **«Capacitación a instructores de escuelas de conducir»**: módulos en video que se habilitan en orden, con una evaluación que hay que aprobar para avanzar, pago con **Mercado Pago**, videos en **Bunny Stream** y un panel para instructores y administradores.
 
 ![Landing](docs/img/landing.webp)
 
-| Panel de videos | Reproductor |
+| Mi curso | Evaluación |
 | --- | --- |
-| ![Panel](docs/img/panel-videos.webp) | ![Reproductor](docs/img/reproductor.webp) |
+| ![Mi curso](docs/img/curso.webp) | ![Evaluación](docs/img/evaluacion.webp) |
+
+| Panel · módulos | Panel · editor de preguntas |
+| --- | --- |
+| ![Módulos](docs/img/panel-modulos.webp) | ![Editor](docs/img/panel-editor.webp) |
 
 ## Qué incluye
 
-| Requisito | Implementación |
+| Área | Implementación |
 | --- | --- |
-| Landing atractiva y responsive con CTA de registro | `frontend/src/pages/Landing.jsx` · contenido tomado de los documentos de SACSEVI · Lighthouse móvil 97/100/100/100 ([detalle](docs/rendimiento.md)) |
-| React + HTML/CSS/JS | React 19 + Vite 8 + React Router 8, CSS propio con tokens de diseño ([docs/diseno.md](docs/diseno.md)) |
-| Node.js + Express | Express 5 (`backend/src/app.js`) |
-| Modelos de usuarios, videos y permisos (Mongoose) | `backend/src/models/` → `User`, `Video`, `Permission` |
-| Registro y login con email/contraseña | `POST /api/auth/register`, `POST /api/auth/login` (bcrypt + sesión JWT en cookie httpOnly) |
-| Listado de videos solo para autenticados | `GET /api/videos` |
-| Endpoint para comprobar el acceso activo | `GET /api/access` (checkAccess) y `GET /api/access/videos/:id` (por video) |
-| Google OAuth con Passport.js + callback | `passport-google-oauth20` con `state` y PKCE · `GET /api/auth/google` y `GET /api/auth/google/callback` ([guía](docs/google-oauth.md)) |
-| Botón "Iniciar sesión con Google" según las guías de marca | `frontend/src/components/GoogleButton.jsx` (tema claro, Google Sans, logo oficial) |
-| Campo `fecha_expiracion` = alta + 90 días | `User.fecha_expiracion`, configurable con `ACCESS_DAYS` |
-| checkAccess: fecha actual < `fecha_expiracion` | `backend/src/services/access.service.js` |
-| Tarea nocturna que desactiva usuarios expirados | `node-cron` a las 03:00 (Montevideo) o `npm run job:expire` como cron externo |
-| Frontend: lista de videos + chequeo de acceso por video, ocultar los no disponibles, aviso de vencimiento | `frontend/src/hooks/useCatalog.js`, `Dashboard.jsx`, `AccessBanner.jsx` |
-| Videos compatibles con todos los navegadores modernos | MP4 H.264/AAC con *faststart* + alternativa WebM VP9/Opus · `npm run media:check` ([docs/videos.md](docs/videos.md)) |
-| Rate limit por IP | `express-rate-limit` (general, login, registro y streaming) con Redis opcional para varias instancias |
-| RGPD y política de privacidad | `/privacidad`, exportar/corregir/eliminar datos desde "Mi cuenta", solo cookies técnicas ([docs/rgpd.md](docs/rgpd.md)) |
-| Despliegue, DNS/SSL y escalado horizontal | Un solo servicio Render (plan gratuito) con `npm run render:build` / `render:start`, o el Blueprint completo `render.yaml`, `frontend/netlify.toml`, `frontend/vercel.json`, `backend/Dockerfile` ([docs/despliegue.md](docs/despliegue.md)) |
-| Tests | 83 tests de backend + 12 de frontend · CI en `.github/workflows/ci.yml` |
+| Marca | Logo, colores (azul, celeste, verde agua, blanco) y tipografía Montserrat ([docs/diseno.md](docs/diseno.md)) |
+| Curso por módulos | Un video por módulo. Se habilitan en orden: para pasar al siguiente hay que ver el video (al menos el 90 %) y aprobar la evaluación. El avance del video se valida contra el tiempo real, así que no alcanza con adelantarlo. Un módulo sin preguntas se aprueba al terminar el video |
+| Evaluaciones | Preguntas de opción múltiple (2 a 6 opciones numeradas, una correcta) corregidas en el servidor. Si no aprueba, solo ve qué preguntas falló; al aprobar ve las respuestas correctas y las explicaciones |
+| Contenido del curso | `backend/src/content/curso.js`: los 11 módulos teóricos con sus preguntas. Se cargan como borradores; desde el panel se sube cada video y se publica |
+| Roles | **Alumno** (cursa), **instructor** (módulos, preguntas, videos y avance de alumnos) y **administrador** (además usuarios, pagos, precio y acceso) |
+| Videos | [Bunny Stream](docs/videos.md): subida directa desde el panel (reanudable), reproductor con enlaces firmados que vencen y webhook de codificación |
+| Pagos | [Mercado Pago Checkout Pro](docs/pagos.md): pago único que habilita el acceso por N días (por defecto 90), con confirmación por webhook y al volver al sitio. Los reembolsos quitan el acceso |
+| Cuentas | Email y contraseña o Google (Passport + PKCE), sesión en cookie httpOnly, exportar y eliminar datos (RGPD) |
+| Tareas automáticas | Cada noche se desactivan los accesos vencidos (y opcionalmente se eliminan las cuentas tras `PURGE_AFTER_DAYS`) |
+| Tests | 134 de backend (Vitest + Supertest + MongoDB) y 21 de frontend (Testing Library) |
 
-## Cómo funciona el acceso
+## Cómo avanza un alumno
 
 ```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant W as Frontend (React)
-  participant A as API (Express)
-  participant G as Google
-  participant DB as MongoDB
-  U->>W: Crea su cuenta (email o Google)
-  W->>A: POST /api/auth/register  ·  o GET /api/auth/google → G → /api/auth/google/callback
-  A->>DB: Usuario con fecha_expiracion = hoy + 90 días
-  A-->>W: Cookie de sesión httpOnly
-  W->>A: GET /api/access y GET /api/videos
-  loop por cada video
-    W->>A: GET /api/access/videos/:id
-    A-->>W: tiene_acceso + URL de reproducción temporal (2 h)
-  end
-  W-->>U: Muestra solo los videos disponibles y cuándo vence el acceso
-  Note over A,DB: Todas las noches: activo = false si fecha_expiracion ya pasó
+flowchart LR
+  R[Crea su cuenta] --> C[Compra con Mercado Pago]
+  C -->|webhook o vuelta al sitio| A[Acceso por 90 días]
+  A --> V[Mira el video del módulo]
+  V -->|90 % visto| E{Evaluación}
+  E -->|no aprueba| V2[Ve qué falló y reintenta] --> E
+  E -->|aprueba| S[Se habilita el módulo siguiente]
+  V -->|módulo sin preguntas| S
 ```
-
-Los videos nunca tienen una URL pública: el reproductor recibe un enlace firmado que vence a las 2 horas (o antes, si vence el acceso del usuario). Con almacenamiento en S3/R2 la API entrega URLs prefirmadas del bucket.
 
 ## Puesta en marcha local
 
-Requisitos: **Node.js 24 LTS** (mínimo 22.22), **MongoDB** (con Docker o un cluster gratuito de Atlas) y, opcionalmente, **ffmpeg** para agregar videos.
+Requisitos: **Node.js 24 LTS** (mínimo 22.22) y **MongoDB** (Docker o un cluster gratuito de Atlas). `ffmpeg` solo hace falta para generar los videos de ejemplo.
 
 ```bash
-# 1. Dependencias (instala también backend/ y frontend/)
-npm install
-
-# 2. Configuración de la API
-cp backend/.env.example backend/.env
-#    Completá JWT_SECRET (generalo con el comando del archivo) y MONGODB_URI
-
-# 3. Base de datos local (o usá la URI de Atlas en el .env)
-npm run db:up
-
-# 4. Catálogo de videos de ejemplo + usuarios de prueba
-npm run seed
-
-# 5. Logo oficial de Google para el botón (una sola vez)
-npm run brand:google --prefix frontend
-
-# 6. Levantar API (puerto 4000) y frontend (puerto 5173)
-npm run dev
+npm install                              # instala también backend/ y frontend/
+cp backend/.env.example backend/.env     # completá JWT_SECRET y MONGODB_URI (en Windows: copy)
+npm run db:up                            # MongoDB local con Docker (o usá Atlas)
+npm run seed                             # módulos de ejemplo con video + usuarios de prueba
+npm run curso:importar                   # los 11 módulos teóricos (en borrador)
+npm run dev                              # API en :4000 y sitio en :5173
 ```
-
-Abrí <http://localhost:5173>. En Windows, usá `copy` en lugar de `cp`.
 
 Usuarios de prueba (contraseña `Demo12345!`):
 
 | Email | Situación |
 | --- | --- |
-| `demo@sacsevi.local` | Acceso vigente por 90 días + permiso para el módulo para organizaciones |
-| `vence@sacsevi.local` | Acceso que vence en 5 días (aviso de vencimiento) |
-| `expirado@sacsevi.local` | Acceso vencido (sin videos, opción de renovar) |
+| `alumno@nexovial.local` | Alumna con acceso: módulo 1 aprobado y video del 2 visto |
+| `nuevo@nexovial.local` | Registrado, todavía no compró |
+| `vence@nexovial.local` | Acceso que vence en 5 días |
+| `expirado@nexovial.local` | Acceso vencido |
+| `instructor@nexovial.local` | Instructor (panel de módulos y alumnos) |
+| `admin@nexovial.local` | Administrador (además usuarios, pagos y ajustes) |
 
-Para habilitar "Continuar con Google" en local, seguí [docs/google-oauth.md](docs/google-oauth.md) y completá `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
+Sin claves de Bunny ni de Mercado Pago el sitio funciona igual: se usan los videos de ejemplo y el botón de compra pasa a ser «Escribinos para comprar».
 
 ## Scripts
 
 | Comando | Qué hace |
 | --- | --- |
-| `npm run dev` | API + frontend con recarga automática |
+| `npm run dev` | API + sitio con recarga automática |
 | `npm test` | Tests de backend y frontend |
-| `npm run build` | Build de producción del frontend (`frontend/dist`) |
-| `npm run seed` | Carga `backend/media/catalog.json` y los usuarios de prueba |
-| `npm run media:add --prefix backend -- video.mov --titulo "..."` | Convierte un video real a MP4 compatible, genera la miniatura y lo agrega al catálogo |
-| `npm run media:check --prefix backend` | Verifica códecs, *faststart* y archivos de todo el catálogo |
-| `npm run access:extend --prefix backend -- persona@empresa.com 90` | Renueva/extiende el acceso de un usuario |
-| `npm run access:grant --prefix backend -- persona@empresa.com gestion-de-riesgos-viales` | Habilita un video restringido a un usuario |
-| `npm run job:expire --prefix backend` | Ejecuta una vez la tarea de expiración |
+| `npm run build` | Build de producción del sitio (`frontend/dist`) |
+| `npm run seed` | Módulos de ejemplo con videos locales + usuarios de prueba (no usar en producción) |
+| `npm run curso:importar` | Crea los módulos de `backend/src/content/curso.js` que falten (en borrador). Con `npm run curso:importar --prefix backend -- --actualizar` también actualiza títulos y preguntas de los existentes, sin tocar videos ni avance |
+| `npm run user:role --prefix backend -- persona@mail.com admin` | Cambia el rol de un usuario (`alumno`, `instructor`, `admin`) |
+| `npm run access:extend --prefix backend -- persona@mail.com 90` | Suma días de acceso (también se hace desde el panel) |
+| `npm run job:expire --prefix backend` | Ejecuta una vez la tarea de vencimientos |
+| `npm run media:samples --prefix backend` | Regenera los videos de ejemplo (requiere ffmpeg) |
 
 ## Estructura
 
 ```
-sacsevi-videos/
-├── backend/                 API Node.js + Express + Mongoose
+nexovial/
+├── backend/                    API Node.js + Express + Mongoose
 │   ├── src/
-│   │   ├── app.js           Middlewares, rutas y seguridad
-│   │   ├── server.js        Arranque, conexión a MongoDB, cron y apagado ordenado
-│   │   ├── config/          Variables de entorno validadas (zod) y conexión a la base
-│   │   ├── models/          User, Video, Permission
-│   │   ├── auth/            Passport (Google), cookie de sesión y state/PKCE
-│   │   ├── routes/          auth, videos (+ streaming), access, account, health
-│   │   ├── services/        Reglas de acceso, tokens, usuarios, almacenamiento local/S3
-│   │   ├── middleware/      Sesión, validación, rate limit, CSRF, errores
-│   │   ├── jobs/            Tarea nocturna de expiración
-│   │   └── scripts/         Seed, alta de videos, renovaciones, permisos
-│   ├── media/               Videos de ejemplo, miniaturas y catalog.json
-│   └── tests/               Vitest + Supertest + MongoDB en memoria
-├── frontend/                React + Vite
-│   ├── src/pages/           Landing, Ingresar, Registro, Mis videos, Video, Mi cuenta, Privacidad
-│   ├── src/components/      Header, Footer, GoogleButton, AccessBanner, VideoCard...
-│   ├── src/config/site.js   Datos de contacto y legales (completar)
-│   └── netlify.toml / vercel.json
-├── docs/                    Guías de Google OAuth, despliegue, videos, RGPD, rendimiento y diseño
-├── render.yaml              Blueprint de Render (API + cron + sitio estático)
-└── docker-compose.yml       MongoDB local
+│   │   ├── app.js              Middlewares, seguridad (CSP) y rutas
+│   │   ├── server.js           Arranque, migraciones, contenido inicial y tarea nocturna
+│   │   ├── content/curso.js    Módulos del curso y sus preguntas
+│   │   ├── models/             User, Modulo, Progreso, Pago, Ajustes
+│   │   ├── routes/             auth, curso, panel, pagos, webhooks, cuenta, streaming
+│   │   ├── services/           Acceso, curso (desbloqueo, avance, corrección), Bunny, Mercado Pago
+│   │   ├── middleware/         Sesión y roles, validación, rate limit, CSRF, errores
+│   │   └── scripts/            Seed, importar contenido, roles, accesos, videos de ejemplo
+│   ├── media/                  Videos de ejemplo (desarrollo)
+│   └── tests/
+├── frontend/                   React 19 + Vite
+│   ├── src/pages/              Landing, Mi curso, Módulo, Pago, Mi cuenta, Privacidad
+│   ├── src/pages/panel/        Resumen, Módulos, Editor (video y preguntas), Alumnos, Usuarios, Pagos, Ajustes
+│   ├── src/components/         Reproductor (Bunny / local), Evaluación, AccessCard, Logo…
+│   └── src/config/site.js      Datos de contacto y legales (completar)
+└── docs/                       Despliegue, videos, pagos, API, Google, diseño, RGPD
 ```
 
-## API
+## Documentación
 
-| Método y ruta | Descripción |
-| --- | --- |
-| `POST /api/auth/register` | Alta con nombre, email, contraseña y aceptación de la política de privacidad |
-| `POST /api/auth/login` · `POST /api/auth/logout` | Ingreso y cierre de sesión |
-| `GET /api/auth/me` | Usuario actual y estado de su acceso (o `null`) |
-| `GET /api/auth/google` · `GET /api/auth/google/callback` | Flujo OAuth con Google |
-| `GET /api/access` | **checkAccess**: `tiene_acceso`, `motivo`, `fecha_expiracion`, `dias_restantes` |
-| `GET /api/access/videos/:id` | Acceso a un video y sus fuentes reproducibles temporales |
-| `GET /api/videos` · `GET /api/videos/:id` | Catálogo (solo metadatos) |
-| `GET /api/videos/:id/stream?token=…` | Streaming con soporte de Range (driver local) |
-| `GET /api/account/export` · `PATCH /api/account` · `DELETE /api/account` | Derechos RGPD |
-| `GET /api/health` | Estado de la API y de la base |
+- [Despliegue en Hostinger o Render](docs/despliegue.md) y variables de entorno
+- [Videos con Bunny Stream](docs/videos.md)
+- [Pagos con Mercado Pago](docs/pagos.md)
+- [API](docs/api.md) · [Login con Google](docs/google-oauth.md) · [Diseño](docs/diseno.md) · [RGPD](docs/rgpd.md)
 
-Detalle con ejemplos en [docs/api.md](docs/api.md).
+## Antes de vender
 
-## Antes de publicar
-
-- [ ] Completar los datos de contacto, redes y datos legales en `frontend/src/config/site.js` (hoy tienen valores de ejemplo).
+- [ ] Completar contacto, redes y datos legales en `frontend/src/config/site.js` (hoy tienen valores de ejemplo).
+- [ ] Configurar Bunny Stream y subir los videos desde el panel ([docs/videos.md](docs/videos.md)).
+- [ ] Revisar las preguntas de cada módulo en el panel y publicar los módulos.
+- [ ] Cargar las credenciales de producción de Mercado Pago y definir precio y días en **Panel → Ajustes** ([docs/pagos.md](docs/pagos.md)).
+- [ ] Poner tu email en `ADMIN_EMAILS` para entrar como administrador.
 - [ ] Revisar la política de privacidad con un profesional ([docs/rgpd.md](docs/rgpd.md)).
-- [ ] Crear las credenciales de Google y publicar la app en Google Auth Platform ([docs/google-oauth.md](docs/google-oauth.md)).
-- [ ] Descargar el logo oficial de Google (`npm run brand:google --prefix frontend`).
-- [ ] Cargar los videos reales (`npm run media:add`) y subirlos al bucket ([docs/videos.md](docs/videos.md)).
-- [ ] Desplegar, configurar el dominio y volver a medir con Lighthouse ([docs/despliegue.md](docs/despliegue.md)).
-
-## Próximos pasos sugeridos (fuera del alcance actual)
-
-- **Recuperar contraseña y verificar el email** de las cuentas locales: requieren un proveedor de correo (Resend, SendGrid, Amazon SES). Mientras tanto, quien no recuerde su contraseña puede entrar con Google si usa el mismo email.
-- **Panel de administración web** para renovar accesos y asignar permisos (hoy se hace con `access:extend` y `access:grant`).
-- **Progreso por usuario** (videos vistos) y certificado de finalización.
-- **Cobro del acceso** (Mercado Pago, Stripe) si los 90 días pasan a ser pagos.
-- **Pre-renderizar la landing** para bajar aún más el tiempo de primera carga en móviles.

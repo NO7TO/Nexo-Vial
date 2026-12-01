@@ -7,7 +7,6 @@ import { Alert } from '../components/Alert.jsx';
 import { Spinner } from '../components/PageLoader.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { fieldErrors } from '../lib/errors.js';
-import { SITE } from '../config/site.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -59,10 +58,10 @@ export default function Register() {
 
   return (
     <>
-      <title>Crear cuenta · SACSEVI</title>
+      <title>Crear cuenta · Nexo Vial</title>
       <AuthLayout
         title="Creá tu cuenta"
-        subtitle={`Desde hoy tenés ${SITE.diasDeAcceso} días de acceso a la serie de videos.`}
+        subtitle="Con tu cuenta comprás el curso y tu avance queda guardado."
         footer={
           <p>
             ¿Ya tenés cuenta? <Link to="/ingresar">Ingresá</Link>
@@ -143,7 +142,7 @@ export default function Register() {
 
           <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={sending}>
             {sending ? <Spinner /> : null}
-            {sending ? 'Creando tu cuenta…' : 'Crear cuenta y empezar'}
+            {sending ? 'Creando tu cuenta…' : 'Crear cuenta'}
           </button>
         </form>
       </AuthLayout>

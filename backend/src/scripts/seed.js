@@ -50,7 +50,11 @@ async function upsertDemoUser({ email, nombre, rol = 'alumno', fecha_expiracion 
 async function seedDemoUsers() {
   if (config.isProduction) throw new Error('--demo no está permitido con NODE_ENV=production.');
   const now = new Date();
-  const alumno = await upsertDemoUser({ email: 'alumno@nexovial.local', nombre: 'Lucía Fernández', fecha_expiracion: addDays(now, config.accessDays) });
+  const alumno = await upsertDemoUser({
+    email: 'alumno@nexovial.local',
+    nombre: 'Lucía Fernández',
+    fecha_expiracion: addDays(now, config.accessDays),
+  });
   await upsertDemoUser({ email: 'nuevo@nexovial.local', nombre: 'Martín Suárez' });
   await upsertDemoUser({ email: 'vence@nexovial.local', nombre: 'Acceso por vencer', fecha_expiracion: addDays(now, 5) });
   await upsertDemoUser({ email: 'expirado@nexovial.local', nombre: 'Acceso vencido', fecha_expiracion: addDays(now, -10), activo: false });
@@ -64,7 +68,12 @@ async function seedDemoUsers() {
       { usuario: alumno._id, modulo: primero._id },
       {
         $set: {
-          video: { posicion_max: primero.video.duracion_segundos, duracion: primero.video.duracion_segundos, visto_en: now, ultima_actualizacion: now },
+          video: {
+            posicion_max: primero.video.duracion_segundos,
+            duracion: primero.video.duracion_segundos,
+            visto_en: now,
+            ultima_actualizacion: now,
+          },
           aprobado_en: now,
           intentos: [{ fecha: now, aciertos: primero.preguntas.length, total: primero.preguntas.length, porcentaje: 100, aprobado: true }],
         },
@@ -75,7 +84,16 @@ async function seedDemoUsers() {
   if (segundo) {
     await Progreso.updateOne(
       { usuario: alumno._id, modulo: segundo._id },
-      { $set: { video: { posicion_max: segundo.video.duracion_segundos, duracion: segundo.video.duracion_segundos, visto_en: now, ultima_actualizacion: now } } },
+      {
+        $set: {
+          video: {
+            posicion_max: segundo.video.duracion_segundos,
+            duracion: segundo.video.duracion_segundos,
+            visto_en: now,
+            ultima_actualizacion: now,
+          },
+        },
+      },
       { upsert: true },
     );
   }

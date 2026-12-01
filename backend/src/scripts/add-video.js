@@ -39,9 +39,7 @@ const { values, positionals } = parseArgs({
 async function main() {
   const input = positionals[0];
   if (!input || !values.titulo) {
-    console.error(
-      'Uso: npm run media:add -- <archivo> --titulo "Título" [--seccion "..."] [--descripcion "..."] [--orden N] [--webm]',
-    );
+    console.error('Uso: npm run media:add -- <archivo> --titulo "Título" [--seccion "..."] [--descripcion "..."] [--orden N] [--webm]');
     process.exit(1);
   }
   if (!existsSync(input)) throw new Error(`No existe el archivo ${input}`);

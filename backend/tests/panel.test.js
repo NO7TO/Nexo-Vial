@@ -12,7 +12,11 @@ beforeEach(clearDb);
 const { app, config } = makeApp();
 
 const preguntasForm = [
-  { enunciado: '¿Qué se ajusta antes de arrancar?', opciones: [{ texto: 'Espejos, asiento y cinto', correcta: true }, { texto: 'La radio' }], explicacion: 'Preconducción.' },
+  {
+    enunciado: '¿Qué se ajusta antes de arrancar?',
+    opciones: [{ texto: 'Espejos, asiento y cinto', correcta: true }, { texto: 'La radio' }],
+    explicacion: 'Preconducción.',
+  },
   { enunciado: '¿A cuántas RPM se cambia?', opciones: [{ texto: '1000' }, { texto: '2000 a 2500', correcta: true }, { texto: '4000' }] },
 ];
 
@@ -44,7 +48,7 @@ describe('módulos y preguntas', () => {
 
     const creado = await instructor.post('/api/panel/modulos').send({ titulo: 'Estacionamiento', seccion: 'Maniobras' });
     expect(creado.status).toBe(201);
-    expect(creado.body.modulo).toMatchObject({ orden: 2, publicado: false, faltantes: ['un video listo para reproducir', 'al menos una pregunta'] });
+    expect(creado.body.modulo).toMatchObject({ orden: 2, publicado: false, faltantes: ['un video listo para reproducir'] });
     const id = creado.body.modulo.id;
 
     const conPreguntas = await instructor.patch(`/api/panel/modulos/${id}`).send({ preguntas: preguntasForm, minimo_aprobacion: 80 });
@@ -74,10 +78,20 @@ describe('módulos y preguntas', () => {
     const instructor = agentAs(app, config, await createUser({ rol: 'instructor', acceso: false }));
     const m = await createModulo();
     const dos = await instructor.patch(`/api/panel/modulos/${m.id}`).send({
-      preguntas: [{ enunciado: '¿Cuál?', opciones: [{ texto: 'A', correcta: true }, { texto: 'B', correcta: true }] }],
+      preguntas: [
+        {
+          enunciado: '¿Cuál?',
+          opciones: [
+            { texto: 'A', correcta: true },
+            { texto: 'B', correcta: true },
+          ],
+        },
+      ],
     });
     expect(dos.status).toBe(400);
-    const una = await instructor.patch(`/api/panel/modulos/${m.id}`).send({ preguntas: [{ enunciado: '¿Cuál?', opciones: [{ texto: 'A', correcta: true }] }] });
+    const una = await instructor
+      .patch(`/api/panel/modulos/${m.id}`)
+      .send({ preguntas: [{ enunciado: '¿Cuál?', opciones: [{ texto: 'A', correcta: true }] }] });
     expect(una.status).toBe(400);
   });
 
@@ -127,7 +141,12 @@ describe('videos con Bunny Stream', () => {
     return { fetchImpl, calls, videos };
   }
 
-  const env = { BUNNY_LIBRARY_ID: '777', BUNNY_API_KEY: 'clave-api', BUNNY_CDN_HOSTNAME: 'vz-test.b-cdn.net', BUNNY_WEBHOOK_SECRET: 'read-only' };
+  const env = {
+    BUNNY_LIBRARY_ID: '777',
+    BUNNY_API_KEY: 'clave-api',
+    BUNNY_CDN_HOSTNAME: 'vz-test.b-cdn.net',
+    BUNNY_WEBHOOK_SECRET: 'read-only',
+  };
 
   it('subida desde el panel: crea el video, firma la subida y sincroniza el estado', async () => {
     const fake = fakeBunnyFetch();
@@ -148,7 +167,12 @@ describe('videos con Bunny Stream', () => {
     // Bunny terminó de codificar.
     Object.assign(fake.videos.get(subida.body.bunny_id), { status: 4, length: 612.4, thumbnailFileName: 'thumbnail.jpg' });
     const sync = await instructor.post(`/api/panel/modulos/${m.id}/video/sincronizar`);
-    expect(sync.body.modulo.video).toMatchObject({ estado: 'listo', duracion_segundos: 612, listo: true, miniatura_url: `https://vz-test.b-cdn.net/${subida.body.bunny_id}/thumbnail.jpg` });
+    expect(sync.body.modulo.video).toMatchObject({
+      estado: 'listo',
+      duracion_segundos: 612,
+      listo: true,
+      miniatura_url: `https://vz-test.b-cdn.net/${subida.body.bunny_id}/thumbnail.jpg`,
+    });
   });
 
   it('webhook de Bunny: verifica la firma y actualiza el estado consultando la API', async () => {
@@ -163,10 +187,18 @@ describe('videos con Bunny Stream', () => {
     const crypto = await import('node:crypto');
     const firma = crypto.createHmac('sha256', 'read-only').update(body).digest('hex');
 
-    const mala = await request(appB).post('/api/webhooks/bunny').set('Content-Type', 'application/json').set('X-BunnyStream-Signature', 'x'.repeat(64)).send(body);
+    const mala = await request(appB)
+      .post('/api/webhooks/bunny')
+      .set('Content-Type', 'application/json')
+      .set('X-BunnyStream-Signature', 'x'.repeat(64))
+      .send(body);
     expect(mala.status).toBe(401);
 
-    const ok = await request(appB).post('/api/webhooks/bunny').set('Content-Type', 'application/json').set('X-BunnyStream-Signature', firma).send(body);
+    const ok = await request(appB)
+      .post('/api/webhooks/bunny')
+      .set('Content-Type', 'application/json')
+      .set('X-BunnyStream-Signature', firma)
+      .send(body);
     expect(ok.status).toBe(200);
     await expect.poll(async () => (await Modulo.findById(m.id)).video.estado).toBe('listo');
     expect((await Modulo.findById(m.id)).video.duracion_segundos).toBe(300);
@@ -248,7 +280,15 @@ describe('administración', () => {
     expect((await admin.put('/api/panel/ajustes').send({ moneda: 'EUR' })).status).toBe(400);
 
     const alumno = await createUser();
-    await Pago.create({ usuario: alumno._id, email: alumno.email, concepto: 'Curso', monto: 2490, moneda: 'UYU', dias_acceso: 120, estado: 'aprobado' });
+    await Pago.create({
+      usuario: alumno._id,
+      email: alumno.email,
+      concepto: 'Curso',
+      monto: 2490,
+      moneda: 'UYU',
+      dias_acceso: 120,
+      estado: 'aprobado',
+    });
     const pagos = await admin.get('/api/panel/pagos');
     expect(pagos.body.pagos[0]).toMatchObject({ estado: 'aprobado', monto: 2490, usuario: { email: alumno.email } });
   });

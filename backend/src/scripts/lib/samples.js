@@ -19,7 +19,8 @@ export const SAMPLES = [
           op('Completar la cantidad mínima de clases'),
           op('Aprender la teoría sin necesidad de práctica'),
         ],
-        explicacion: 'La meta es una base muy fuerte en la materia de conducir. El examen u obtención del permiso es parte del proceso, no el objetivo.',
+        explicacion:
+          'La meta es una base muy fuerte en la materia de conducir. El examen u obtención del permiso es parte del proceso, no el objetivo.',
       },
       {
         enunciado: '¿Para qué se usa la entrevista inicial?',
@@ -29,7 +30,8 @@ export const SAMPLES = [
           op('Para decidir con qué vehículo va a rendir'),
           op('Para cobrar el curso por adelantado'),
         ],
-        explicacion: 'Con lo que surge de la entrevista se arma un plan que contempla horarios, cantidad de clases por semana y el perfil de cada alumno.',
+        explicacion:
+          'Con lo que surge de la entrevista se arma un plan que contempla horarios, cantidad de clases por semana y el perfil de cada alumno.',
       },
       {
         enunciado: '¿Cuándo debe leer o ver el alumno el soporte teórico?',
@@ -68,7 +70,8 @@ export const SAMPLES = [
           op('Con un nivel de activación intermedio u óptimo', true),
           op('El nivel de estrés no influye'),
         ],
-        explicacion: 'Poca activación lleva a la inactividad y demasiada, a la ansiedad y al agotamiento. El mejor rendimiento está en el medio.',
+        explicacion:
+          'Poca activación lleva a la inactividad y demasiada, a la ansiedad y al agotamiento. El mejor rendimiento está en el medio.',
       },
       {
         enunciado: '¿Qué caracteriza al eustrés?',
@@ -78,7 +81,8 @@ export const SAMPLES = [
           op('Es lo mismo que el distrés'),
           op('Aparece solo después de un siniestro'),
         ],
-        explicacion: 'El eustrés moviliza la atención y el esfuerzo. El distrés se vive como una demanda desagradable o difícil de afrontar.',
+        explicacion:
+          'El eustrés moviliza la atención y el esfuerzo. El distrés se vive como una demanda desagradable o difícil de afrontar.',
       },
     ],
   },
@@ -159,13 +163,19 @@ export const SAMPLES = [
       },
       {
         enunciado: '¿Dónde conviene que el alumno mire la aceleración?',
-        opciones: [op('En el velocímetro'), op('En el cuentarrevoluciones (RPM)', true), op('En el indicador de combustible'), op('En los espejos')],
+        opciones: [
+          op('En el velocímetro'),
+          op('En el cuentarrevoluciones (RPM)', true),
+          op('En el indicador de combustible'),
+          op('En los espejos'),
+        ],
         explicacion: 'Acostumbrar al alumno a mirar las RPM le permite dosificar la potencia y elegir el momento del cambio.',
       },
       {
         enunciado: '¿Entre cuántas RPM se recomienda hacer el cambio ascendente?',
         opciones: [op('Entre 1000 y 1500'), op('Entre 2000 y 2500', true), op('Entre 3500 y 4000'), op('Al llegar al corte')],
-        explicacion: 'Cada vez que el cuentarrevoluciones llega a 2000 o 2500 vueltas se realiza el aumento de cambio, con delicadeza y sin bajar la cabeza.',
+        explicacion:
+          'Cada vez que el cuentarrevoluciones llega a 2000 o 2500 vueltas se realiza el aumento de cambio, con delicadeza y sin bajar la cabeza.',
       },
     ],
   },
@@ -184,7 +194,8 @@ export const SAMPLES = [
           op('Tocar bocina'),
           op('Frenar a fondo siempre'),
         ],
-        explicacion: 'El vehículo pierde un poco de velocidad y eso da más tiempo para ver el entorno, la señalización y el flujo vehicular.',
+        explicacion:
+          'El vehículo pierde un poco de velocidad y eso da más tiempo para ver el entorno, la señalización y el flujo vehicular.',
       },
       {
         enunciado: 'A 40 km/h, ¿cuántos metros recorre un vehículo por segundo, aproximadamente?',

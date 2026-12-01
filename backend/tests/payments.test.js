@@ -27,7 +27,10 @@ function fakeMercadoPago() {
     if (url.endsWith('/checkout/preferences')) {
       const body = JSON.parse(opts.body);
       preferencias.push({ body, idempotency: opts.headers['X-Idempotency-Key'] });
-      return json({ id: `pref-${preferencias.length}`, init_point: `https://www.mercadopago.com.uy/checkout/v1/redirect?pref_id=pref-${preferencias.length}` });
+      return json({
+        id: `pref-${preferencias.length}`,
+        init_point: `https://www.mercadopago.com.uy/checkout/v1/redirect?pref_id=pref-${preferencias.length}`,
+      });
     }
     const pago = url.match(/\/v1\/payments\/(\d+)$/);
     if (pago) return pagos.has(pago[1]) ? json(pagos.get(pago[1])) : json({ message: 'not found' }, 404);
@@ -74,7 +77,14 @@ describe('checkout con Mercado Pago', () => {
     expect(res.body.url).toMatch(/^https:\/\/www\.mercadopago\.com\.uy\/checkout/);
 
     const pago = await Pago.findById(res.body.pago_id).lean();
-    expect(pago).toMatchObject({ estado: 'pendiente', monto: 2490, moneda: 'UYU', dias_acceso: 90, preference_id: 'pref-1', email: user.email });
+    expect(pago).toMatchObject({
+      estado: 'pendiente',
+      monto: 2490,
+      moneda: 'UYU',
+      dias_acceso: 90,
+      preference_id: 'pref-1',
+      email: user.email,
+    });
 
     const { body, idempotency } = ctx.fake.preferencias[0];
     expect(idempotency).toBe(`checkout-${pago._id}`);

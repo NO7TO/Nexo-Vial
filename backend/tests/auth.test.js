@@ -15,7 +15,13 @@ describe('registro con email y contraseña', () => {
       .post('/api/auth/register')
       .send({ ...DEFAULT_USER, email: '  ANA@Example.com ' });
     expect(res.status).toBe(201);
-    expect(res.body.user).toMatchObject({ nombre: 'Ana Pérez', email: 'ana@example.com', proveedores: ['local'], activo: true, rol: 'alumno' });
+    expect(res.body.user).toMatchObject({
+      nombre: 'Ana Pérez',
+      email: 'ana@example.com',
+      proveedores: ['local'],
+      activo: true,
+      rol: 'alumno',
+    });
     expect(res.body.user).not.toHaveProperty('password_hash');
     expect(res.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'sin_compra', fecha_expiracion: null });
 
@@ -39,7 +45,9 @@ describe('registro con email y contraseña', () => {
   it('ADMIN_EMAILS también se aplica a cuentas existentes al usar la sesión', async () => {
     const { agent } = await registerAndLogin(app);
     const { app: appAdmin } = makeApp({ ADMIN_EMAILS: DEFAULT_USER.email });
-    const cookie = (await agent.post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password })).headers['set-cookie'];
+    const cookie = (await agent.post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password })).headers[
+      'set-cookie'
+    ];
     const me = await request(appAdmin).get('/api/auth/me').set('Cookie', cookie);
     expect(me.body.user.rol).toBe('admin');
     expect((await User.findOne({ email: DEFAULT_USER.email })).rol).toBe('admin');

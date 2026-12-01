@@ -47,10 +47,14 @@ export function createBunnyService(config, { fetchImpl = globalThis.fetch } = {}
     }
     if (!res.ok) {
       const detalle = (await res.text().catch(() => '')).slice(0, 300);
-      throw new HttpError(res.status === 404 ? 404 : 502, res.status === 404 ? 'Ese video no existe en Bunny Stream.' : 'Bunny Stream respondió con un error.', {
-        code: res.status === 404 ? 'bunny_video_no_encontrado' : 'bunny_error',
-        details: { status: res.status, detalle },
-      });
+      throw new HttpError(
+        res.status === 404 ? 404 : 502,
+        res.status === 404 ? 'Ese video no existe en Bunny Stream.' : 'Bunny Stream respondió con un error.',
+        {
+          code: res.status === 404 ? 'bunny_video_no_encontrado' : 'bunny_error',
+          details: { status: res.status, detalle },
+        },
+      );
     }
     return res.status === 204 ? null : res.json();
   }

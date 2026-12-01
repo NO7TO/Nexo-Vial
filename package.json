@@ -1,8 +1,8 @@
 {
-  "name": "sacsevi-videos",
+  "name": "nexovial",
   "version": "1.0.0",
   "private": true,
-  "description": "SACSEVI: landing + plataforma de videos con acceso temporal de 90 días y login con Google.",
+  "description": "Nexo Vial: sitio y curso online por módulos con evaluaciones, roles, videos en Bunny Stream y pagos con Mercado Pago.",
   "engines": {
     "node": ">=22.22.0"
   },
@@ -13,6 +13,7 @@
     "db:up": "docker compose up -d mongo",
     "db:down": "docker compose down",
     "seed": "npm run seed:demo --prefix backend",
+    "curso:importar": "npm run curso:importar --prefix backend",
     "test": "npm test --prefix backend && npm test --prefix frontend",
     "build": "npm run build --prefix frontend",
     "format": "prettier --write \"backend/src/**/*.js\" \"backend/tests/**/*.js\" \"frontend/src/**/*.{js,jsx,css}\"",
