@@ -9,6 +9,7 @@ import { addDays, DAY_MS } from '../utils/dates.js';
 import { checkUserAccess } from '../services/access.service.js';
 import { getSettings, updateSettings } from '../services/settings.service.js';
 import { bunnyStatusToEstado } from '../services/bunny.service.js';
+import { ordenarVideos, proponerAsignacion } from '../services/bunny-match.js';
 import { serializePago } from '../services/payment.service.js';
 import { buildCourseState, moduleThumbnail, serializeProgress } from '../services/course.service.js';
 import { resolveBaseUrl } from './course.routes.js';
@@ -50,11 +51,22 @@ const moduloPatch = z.object({
 });
 
 const ordenSchema = z.object({ ids: z.array(objectId).min(1).max(500) });
-const asignarVideoSchema = z.object({
-  bunny_id: z
-    .string()
-    .trim()
-    .regex(/^[a-f0-9-]{36}$/i, 'Identificador de video de Bunny inválido.'),
+const bunnyId = z
+  .string()
+  .trim()
+  .regex(/^[a-f0-9-]{36}$/i, 'Identificador de video de Bunny inválido.');
+const asignarVideoSchema = z.object({ bunny_id: bunnyId });
+const asignacionSchema = z.object({
+  asignaciones: z
+    .array(
+      z.discriminatedUnion('accion', [
+        z.object({ accion: z.literal('asignar'), bunny_id: bunnyId, modulo_id: objectId }),
+        z.object({ accion: z.literal('crear'), bunny_id: bunnyId, titulo }),
+        z.object({ accion: z.literal('ninguna'), bunny_id: bunnyId }),
+      ]),
+    )
+    .min(1)
+    .max(2000),
 });
 
 const usuarioPatch = z.object({
@@ -314,6 +326,95 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
         modulo: porVideo.get(v.guid) ?? null,
       })),
     });
+  });
+
+  // --- Asignación de toda la biblioteca de Bunny a los módulos (de una vez) ---
+  const sinVideo = () => ({ proveedor: 'ninguno', bunny_id: null, fuentes: [], estado: 'sin_video', duracion_segundos: 0, miniatura: '' });
+
+  router.get('/bunny/asignacion', async (req, res) => {
+    const [items, modulos] = await Promise.all([bunny.listAllVideos(), Modulo.find({}).sort({ orden: 1, creado_en: 1 }).lean()]);
+    const porVideo = new Map(modulos.filter((m) => m.video?.proveedor === 'bunny' && m.video.bunny_id).map((m) => [m.video.bunny_id, m]));
+    const videos = ordenarVideos(
+      items.map((v) => {
+        const m = porVideo.get(v.guid);
+        return {
+          bunny_id: v.guid,
+          titulo: v.title ?? '',
+          duracion_segundos: Math.round(Number(v.length) || 0),
+          estado: bunnyStatusToEstado(v),
+          miniatura_url: bunny.thumbnailUrl(v),
+          modulo: m ? { id: String(m._id), orden: m.orden, titulo: m.titulo } : null,
+        };
+      }),
+    );
+    const lista = modulos.map((m) => ({
+      id: String(m._id),
+      orden: m.orden,
+      titulo: m.titulo,
+      publicado: m.publicado,
+      preguntas: m.preguntas?.length ?? 0,
+      video: { proveedor: m.video?.proveedor ?? 'ninguno', bunny_id: m.video?.bunny_id ?? null, estado: m.video?.estado ?? 'sin_video' },
+    }));
+    res.json({ videos, modulos: lista, propuesta: proponerAsignacion(videos, lista) });
+  });
+
+  router.post('/bunny/asignacion', validate(asignacionSchema), async (req, res) => {
+    const { asignaciones } = req.valid.body;
+    // Primero se valida todo; recién después se escribe (nada queda a medias por un dato inválido).
+    const videosPedidos = asignaciones.map((a) => a.bunny_id.toLowerCase());
+    const modulosPedidos = asignaciones.filter((a) => a.accion === 'asignar').map((a) => a.modulo_id);
+    if (new Set(videosPedidos).size !== videosPedidos.length || new Set(modulosPedidos).size !== modulosPedidos.length) {
+      throw new HttpError(400, 'Cada video y cada módulo pueden aparecer una sola vez.', { code: 'asignacion_repetida' });
+    }
+    const items = await bunny.listAllVideos();
+    const info = new Map(items.map((v) => [String(v.guid).toLowerCase(), v]));
+    if (asignaciones.some((a) => a.accion !== 'ninguna' && !info.has(a.bunny_id.toLowerCase()))) {
+      throw new HttpError(400, 'Algunos videos ya no están en la biblioteca de Bunny. Recargá la página.', {
+        code: 'bunny_video_no_encontrado',
+      });
+    }
+    const destinos = await Modulo.find({ _id: { $in: modulosPedidos } });
+    if (destinos.length !== modulosPedidos.length) throw notFound();
+    const porId = new Map(destinos.map((m) => [m.id, m]));
+
+    const ultimo = await Modulo.findOne({}, { orden: 1 }).sort({ orden: -1 }).lean();
+    let orden = ultimo?.orden ?? 0;
+    const resultado = { asignados: 0, creados: 0, omitidos: 0 };
+    for (const a of asignaciones) {
+      if (a.accion === 'ninguna') {
+        resultado.omitidos += 1;
+        continue;
+      }
+      const v = info.get(a.bunny_id.toLowerCase());
+      let modulo;
+      if (a.accion === 'crear') {
+        orden += 1;
+        modulo = new Modulo({ titulo: a.titulo, orden, publicado: false });
+        resultado.creados += 1;
+      } else {
+        modulo = porId.get(a.modulo_id);
+      }
+      await aplicarInfoBunny(modulo, v);
+      // Un video va en un solo módulo: si estaba en otro, ese queda sin video (y en borrador).
+      await Modulo.updateMany({ _id: { $ne: modulo._id }, 'video.bunny_id': v.guid }, { $set: { video: sinVideo(), publicado: false } });
+      resultado.asignados += 1;
+    }
+    logger.info('Videos de Bunny asignados a los módulos', { ...resultado, por: req.user.id });
+    res.json(resultado);
+  });
+
+  // Publica de una vez todos los borradores que ya tienen el video listo.
+  router.post('/modulos/publicar-listos', async (req, res) => {
+    const borradores = await Modulo.find({ publicado: false }).sort({ orden: 1 });
+    let publicados = 0;
+    for (const m of borradores) {
+      if (faltantesParaPublicar(m).length) continue;
+      m.publicado = true;
+      await m.save();
+      publicados += 1;
+    }
+    logger.info('Módulos publicados en lote', { publicados, por: req.user.id });
+    res.json({ publicados });
   });
 
   // --- Alumnos y su avance ---

@@ -4,41 +4,11 @@ import { Alert } from '../../components/Alert.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { Spinner } from '../../components/PageLoader.jsx';
 import { formatDuration } from '../../lib/format.js';
-import { Pager, SearchBox, VIDEO_ESTADO } from './shared.jsx';
+import { ConfirmButton, Pager, SearchBox, VIDEO_ESTADO } from './shared.jsx';
+
+export { ConfirmButton };
 
 const SINCRONIZAR_CADA_MS = 10_000;
-
-/** Botón que pide una segunda confirmación en el lugar (sin ventanas emergentes). */
-export function ConfirmButton({ children, confirmLabel, warning, onConfirm, disabled, className = 'btn btn--outline' }) {
-  const [abierto, setAbierto] = useState(false);
-  if (!abierto) {
-    return (
-      <button type="button" className={className} onClick={() => setAbierto(true)} disabled={disabled}>
-        {children}
-      </button>
-    );
-  }
-  return (
-    <div className="confirm" role="group" aria-label="Confirmación">
-      {warning ? <p>{warning}</p> : null}
-      <div className="confirm__actions">
-        <button
-          type="button"
-          className="btn btn--sm btn--danger"
-          onClick={() => {
-            setAbierto(false);
-            onConfirm();
-          }}
-        >
-          {confirmLabel}
-        </button>
-        <button type="button" className="btn btn--sm btn--ghost" onClick={() => setAbierto(false)}>
-          Cancelar
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function BunnyPicker({ moduloId, onAsignado, onClose }) {
   const [buscar, setBuscar] = useState('');

@@ -19,6 +19,7 @@ const PanelLayout = lazy(() => import('./pages/panel/PanelLayout.jsx'));
 const PanelResumen = lazy(() => import('./pages/panel/Resumen.jsx'));
 const PanelModulos = lazy(() => import('./pages/panel/Modulos.jsx'));
 const PanelModuloEditor = lazy(() => import('./pages/panel/ModuloEditor.jsx'));
+const PanelAsignarVideos = lazy(() => import('./pages/panel/AsignarVideos.jsx'));
 const PanelAlumnos = lazy(() => import('./pages/panel/Alumnos.jsx'));
 const PanelAlumno = lazy(() => import('./pages/panel/Alumno.jsx'));
 const PanelUsuarios = lazy(() => import('./pages/panel/Usuarios.jsx'));
@@ -59,6 +60,7 @@ export default function App() {
         >
           <Route index element={<PanelResumen />} />
           <Route path="modulos" element={<PanelModulos />} />
+          <Route path="modulos/asignar-videos" element={<PanelAsignarVideos />} />
           <Route path="modulos/:id" element={<PanelModuloEditor />} />
           <Route path="alumnos" element={<PanelAlumnos />} />
           <Route path="alumnos/:id" element={<PanelAlumno />} />

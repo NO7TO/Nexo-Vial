@@ -204,6 +204,55 @@ describe('videos con Bunny Stream', () => {
     expect((await Modulo.findById(m.id)).video.duracion_segundos).toBe(300);
   });
 
+  it('asigna toda la biblioteca de una vez (propuesta revisable) y publica los listos', async () => {
+    const fake = fakeBunnyFetch();
+    const g = (n) => `aaaaaaaa-bbbb-cccc-dddd-${String(n).padStart(12, '0')}`;
+    fake.videos.set(g(1), { guid: g(1), title: '01 Introducción.mp4', status: 4, length: 120, thumbnailFileName: 'thumbnail.jpg' });
+    fake.videos.set(g(2), { guid: g(2), title: '02 Vía pública.mp4', status: 4, length: 95 });
+    fake.videos.set(g(3), { guid: g(3), title: '12 Estacionamiento.mp4', status: 2, length: 0 });
+    const cfg = testConfig(env);
+    const { app: appB } = makeApp(env, { bunny: createBunnyService(cfg, { fetchImpl: fake.fetchImpl }) });
+    const instructor = agentAs(appB, cfg, await createUser({ rol: 'instructor', acceso: false }));
+    const intro = await createModulo({ orden: 1, titulo: 'Introducción', video: { proveedor: 'ninguno' }, publicado: false });
+    const via = await createModulo({ orden: 2, titulo: 'Vía pública', video: { proveedor: 'ninguno' }, publicado: false, preguntas: [] });
+
+    const propuesta = await instructor.get('/api/panel/bunny/asignacion');
+    expect(propuesta.status).toBe(200);
+    expect(propuesta.body.videos.map((v) => v.titulo)).toEqual(['01 Introducción.mp4', '02 Vía pública.mp4', '12 Estacionamiento.mp4']);
+    expect(propuesta.body.propuesta).toEqual([
+      { bunny_id: g(1), accion: 'asignar', modulo_id: intro.id, motivo: 'titulo' },
+      { bunny_id: g(2), accion: 'asignar', modulo_id: via.id, motivo: 'titulo' },
+      { bunny_id: g(3), accion: 'crear', titulo: 'Estacionamiento', motivo: 'nuevo' },
+    ]);
+
+    // Un video repetido se rechaza sin escribir nada.
+    const repetida = await instructor
+      .post('/api/panel/bunny/asignacion')
+      .send({ asignaciones: [propuesta.body.propuesta[0], { ...propuesta.body.propuesta[0], modulo_id: via.id }] });
+    expect(repetida.status).toBe(400);
+    expect((await Modulo.findById(intro.id)).video.proveedor).toBe('ninguno');
+
+    const aplicada = await instructor.post('/api/panel/bunny/asignacion').send({ asignaciones: propuesta.body.propuesta });
+    expect(aplicada.body).toEqual({ asignados: 3, creados: 1, omitidos: 0 });
+    expect((await Modulo.findById(intro.id)).video).toMatchObject({
+      proveedor: 'bunny',
+      bunny_id: g(1),
+      estado: 'listo',
+      duracion_segundos: 120,
+    });
+    const nuevo = await Modulo.findOne({ titulo: 'Estacionamiento' }).lean();
+    expect(nuevo).toMatchObject({ orden: 3, publicado: false, video: { bunny_id: g(3), estado: 'procesando' } });
+
+    // Volver a pedir la propuesta conserva lo asignado.
+    const otra = await instructor.get('/api/panel/bunny/asignacion');
+    expect(otra.body.propuesta.every((p) => p.motivo === 'actual')).toBe(true);
+
+    // Publicar los listos: el que sigue procesándose queda en borrador.
+    const publicar = await instructor.post('/api/panel/modulos/publicar-listos');
+    expect(publicar.body).toEqual({ publicados: 2 });
+    expect((await Modulo.findById(nuevo._id)).publicado).toBe(false);
+  });
+
   it('sin claves de Bunny, la subida avisa que falta configurarlo', async () => {
     const instructor = agentAs(app, config, await createUser({ rol: 'instructor', acceso: false }));
     const m = await createModulo();

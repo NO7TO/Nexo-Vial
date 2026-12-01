@@ -8,9 +8,9 @@ import { Icon } from '../../components/Icon.jsx';
 import { PageLoader, Spinner } from '../../components/PageLoader.jsx';
 import { clearCursoCache } from '../../hooks/useCurso.js';
 import { fieldErrors } from '../../lib/errors.js';
-import { ErrorList, PanelHead } from './shared.jsx';
+import { ConfirmButton, ErrorList, PanelHead } from './shared.jsx';
 import { QuestionsEditor, toFormPreguntas, toPayloadPreguntas, validarPreguntas } from './QuestionsEditor.jsx';
-import { ConfirmButton, VideoManager } from './VideoManager.jsx';
+import { VideoManager } from './VideoManager.jsx';
 
 const toForm = (m) => ({
   titulo: m.titulo,

@@ -7,8 +7,7 @@ import { Alert } from '../../components/Alert.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { Spinner } from '../../components/PageLoader.jsx';
 import { formatDate, formatDateTime, ROL_LABEL } from '../../lib/format.js';
-import { AccesoTag, LoadState, MODULO_ESTADO, PanelHead } from './shared.jsx';
-import { ConfirmButton } from './VideoManager.jsx';
+import { AccesoTag, ConfirmButton, LoadState, MODULO_ESTADO, PanelHead } from './shared.jsx';
 
 /** Acciones de administración sobre un usuario: acceso, rol y estado de la cuenta. */
 function Gestion({ usuario, onUsuario }) {

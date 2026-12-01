@@ -7,8 +7,9 @@ import { FormField } from '../../components/FormField.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { Spinner } from '../../components/PageLoader.jsx';
 import { formatDuration } from '../../lib/format.js';
+import { clearCursoCache } from '../../hooks/useCurso.js';
 import { fieldErrors } from '../../lib/errors.js';
-import { LoadState, PanelHead, VIDEO_ESTADO } from './shared.jsx';
+import { ConfirmButton, LoadState, PanelHead, VIDEO_ESTADO } from './shared.jsx';
 
 function NuevoModulo({ onCancel }) {
   const navigate = useNavigate();
@@ -77,8 +78,28 @@ export default function Modulos() {
   const state = useApi((signal) => api.panel.modulos({ signal }), []);
   const [creando, setCreando] = useState(false);
   const [moviendo, setMoviendo] = useState(false);
+  const [publicando, setPublicando] = useState(false);
   const [error, setError] = useState(null);
+  const [aviso, setAviso] = useState(null);
   const loading = LoadState({ state, label: 'Cargando los módulos…' });
+  // Borradores que ya cumplen todo para publicarse (video listo).
+  const listos = state.data?.modulos.filter((m) => !m.publicado && m.faltantes.length === 0).length ?? 0;
+
+  const publicarListos = async () => {
+    setPublicando(true);
+    setError(null);
+    setAviso(null);
+    try {
+      const { publicados } = await api.panel.publicarListos();
+      clearCursoCache();
+      setAviso(publicados === 1 ? 'Se publicó 1 módulo.' : `Se publicaron ${publicados} módulos.`);
+      state.reload();
+    } catch (err) {
+      setError({ titulo: 'No pudimos publicar los módulos', mensaje: err.message });
+    } finally {
+      setPublicando(false);
+    }
+  };
 
   const mover = async (index, delta) => {
     const lista = state.data.modulos;
@@ -95,7 +116,7 @@ export default function Modulos() {
       const aprobados = new Map(lista.map((m) => [m.id, m.aprobados]));
       state.setData((d) => ({ ...d, modulos: modulos.map((m) => ({ ...m, aprobados: aprobados.get(m.id) ?? 0 })) }));
     } catch (err) {
-      setError(err.message);
+      setError({ titulo: 'No pudimos cambiar el orden', mensaje: err.message });
       state.reload();
     } finally {
       setMoviendo(false);
@@ -108,11 +129,30 @@ export default function Modulos() {
         kicker="Panel"
         title="Módulos del curso"
         actions={
-          !creando ? (
-            <button type="button" className="btn btn--primary" onClick={() => setCreando(true)}>
-              <Icon name="plus" /> Nuevo módulo
-            </button>
-          ) : null
+          <>
+            {state.data?.bunny_habilitado ? (
+              <Link className="btn btn--outline" to="/panel/modulos/asignar-videos">
+                <Icon name="film" /> Asignar videos de Bunny
+              </Link>
+            ) : null}
+            {listos > 0 ? (
+              <ConfirmButton
+                className="btn btn--teal"
+                variant="ok"
+                confirmLabel={listos === 1 ? 'Sí, publicar' : `Sí, publicar los ${listos}`}
+                warning={`${listos === 1 ? 'Se publica 1 módulo' : `Se publican ${listos} módulos`} con el video listo. Los alumnos los ven en este orden.`}
+                onConfirm={publicarListos}
+                disabled={publicando}
+              >
+                {publicando ? <Spinner /> : <Icon name="checkCircle" />} Publicar listos ({listos})
+              </ConfirmButton>
+            ) : null}
+            {!creando ? (
+              <button type="button" className="btn btn--primary" onClick={() => setCreando(true)}>
+                <Icon name="plus" /> Nuevo módulo
+              </button>
+            ) : null}
+          </>
         }
       >
         <p>
@@ -123,8 +163,13 @@ export default function Modulos() {
 
       {creando ? <NuevoModulo onCancel={() => setCreando(false)} /> : null}
       {error ? (
-        <Alert tone="danger" title="No pudimos cambiar el orden" className="mb">
-          {error}
+        <Alert tone="danger" title={error.titulo} className="mb">
+          {error.mensaje}
+        </Alert>
+      ) : null}
+      {aviso ? (
+        <Alert tone="success" className="mb">
+          {aviso}
         </Alert>
       ) : null}
 

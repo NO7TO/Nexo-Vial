@@ -27,7 +27,13 @@ Los módulos del curso ya están creados en borrador, con sus preguntas. Para ca
 3. El estado pasa a **Procesando** y después a **Listo** (unos minutos, según la duración).
 4. Revisá las preguntas y tocá **Publicar**.
 
-¿Ya subiste los videos desde el panel de Bunny? Usá **Elegir de la biblioteca**: muestra los videos de la biblioteca (con buscador) y avisa si alguno ya está asignado a otro módulo.
+¿Ya subiste todos los videos desde el panel de Bunny? Usá **Panel → Módulos → Asignar videos de Bunny**:
+
+1. Lista todos los videos de la biblioteca y propone el módulo de cada uno: por título (sin importar tildes ni el número inicial, por ejemplo «03 - Conductores.mp4» → «Conductores») o, si no, por número («12 …» → módulo 12).
+2. Los que no coinciden con ningún módulo se crean como módulos nuevos, en borrador y sin preguntas (el título sale del nombre del video y se puede corregir ahí mismo).
+3. Revisá la propuesta, tocá **Aplicar asignación** y después **Publicar los listos**. Los videos que Bunny sigue procesando quedan en borrador hasta que estén listos (después, **Publicar listos** desde la lista de módulos).
+
+Para un solo módulo también está **Elegir de la biblioteca** dentro del editor del módulo.
 
 Otras acciones del panel:
 

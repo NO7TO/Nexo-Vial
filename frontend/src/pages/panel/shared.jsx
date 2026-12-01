@@ -136,3 +136,46 @@ export function ErrorList({ error }) {
     </Alert>
   );
 }
+
+/**
+ * Botón que pide una segunda confirmación en el lugar (sin ventanas emergentes).
+ * variant 'danger' (borrar, quitar) o 'ok' (acciones que no destruyen nada, como publicar).
+ */
+export function ConfirmButton({
+  children,
+  confirmLabel,
+  warning,
+  onConfirm,
+  disabled,
+  className = 'btn btn--outline',
+  variant = 'danger',
+}) {
+  const [abierto, setAbierto] = useState(false);
+  if (!abierto) {
+    return (
+      <button type="button" className={className} onClick={() => setAbierto(true)} disabled={disabled}>
+        {children}
+      </button>
+    );
+  }
+  return (
+    <div className={`confirm ${variant === 'ok' ? 'confirm--ok' : ''}`} role="group" aria-label="Confirmación">
+      {warning ? <p>{warning}</p> : null}
+      <div className="confirm__actions">
+        <button
+          type="button"
+          className={`btn btn--sm ${variant === 'ok' ? 'btn--primary' : 'btn--danger'}`}
+          onClick={() => {
+            setAbierto(false);
+            onConfirm();
+          }}
+        >
+          {confirmLabel}
+        </button>
+        <button type="button" className="btn btn--sm btn--ghost" onClick={() => setAbierto(false)}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}

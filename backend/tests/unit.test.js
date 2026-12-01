@@ -372,3 +372,51 @@ describe('configuración', () => {
     );
   });
 });
+
+describe('asignación de videos de Bunny a módulos', async () => {
+  const { parseVideoTitle, ordenarVideos, proponerAsignacion, tituloDesdeVideo } = await import('../src/services/bunny-match.js');
+
+  it('separa el número inicial del título en los formatos habituales', () => {
+    expect(parseVideoTitle('03 - Conductores.mp4')).toEqual({ numero: 3, titulo: 'Conductores' });
+    expect(parseVideoTitle('1. Introducción')).toEqual({ numero: 1, titulo: 'Introducción' });
+    expect(parseVideoTitle('Módulo 7: Luces')).toEqual({ numero: 7, titulo: 'Luces' });
+    expect(parseVideoTitle('12_Estacionamiento_en_paralelo.MOV')).toEqual({ numero: 12, titulo: 'Estacionamiento en paralelo' });
+    expect(parseVideoTitle('Video sin número')).toEqual({ numero: null, titulo: 'Video sin número' });
+    expect(parseVideoTitle('2024 resumen').numero).toBeNull();
+    expect(tituloDesdeVideo('15.mp4')).toBe('Módulo 15');
+  });
+
+  it('ordena 1, 2, … 10 (no como texto) y deja al final los que no tienen número', () => {
+    const v = (titulo) => ({ titulo });
+    expect(ordenarVideos([v('10 Diez'), v('Sin número'), v('2 Dos'), v('1 Uno')]).map((x) => x.titulo)).toEqual([
+      '1 Uno',
+      '2 Dos',
+      '10 Diez',
+      'Sin número',
+    ]);
+  });
+
+  it('propone por título, después por número y si no, crear un módulo nuevo', () => {
+    const modulos = [
+      { id: 'm1', orden: 1, titulo: 'Introducción', video: { proveedor: 'ninguno' } },
+      { id: 'm2', orden: 2, titulo: 'Vía pública', video: { proveedor: 'ninguno' } },
+      { id: 'm3', orden: 3, titulo: 'Conductores', video: { proveedor: 'ninguno' } },
+      { id: 'm4', orden: 4, titulo: 'Con video', video: { proveedor: 'bunny', bunny_id: 'x' } },
+    ];
+    const videos = [
+      { bunny_id: 'v1', titulo: '01 - Introduccion.mp4', modulo: null },
+      { bunny_id: 'v2', titulo: 'Clase 9 VÍA PÚBLICA', modulo: null },
+      { bunny_id: 'v3', titulo: '3 grabación sin título claro', modulo: null },
+      { bunny_id: 'v4', titulo: '04 Estacionamiento', modulo: null },
+      { bunny_id: 'x', titulo: 'Ya asignado', modulo: { id: 'm4' } },
+    ];
+    expect(proponerAsignacion(videos, modulos)).toEqual([
+      { bunny_id: 'v1', accion: 'asignar', modulo_id: 'm1', motivo: 'titulo' },
+      { bunny_id: 'v2', accion: 'asignar', modulo_id: 'm2', motivo: 'titulo' },
+      { bunny_id: 'v3', accion: 'asignar', modulo_id: 'm3', motivo: 'numero' },
+      // El módulo 4 ya tiene su video: se crea uno nuevo.
+      { bunny_id: 'v4', accion: 'crear', titulo: 'Estacionamiento', motivo: 'nuevo' },
+      { bunny_id: 'x', accion: 'asignar', modulo_id: 'm4', motivo: 'actual' },
+    ]);
+  });
+});

@@ -59,6 +59,12 @@ export function createBunnyService(config, { fetchImpl = globalThis.fetch } = {}
     return res.status === 204 ? null : res.json();
   }
 
+  function listVideos({ page = 1, search = '' } = {}) {
+    const params = new URLSearchParams({ page: String(page), itemsPerPage: '100', orderBy: 'date' });
+    if (search) params.set('search', search);
+    return api(`/library/${encodeURIComponent(b.libraryId)}/videos?${params}`);
+  }
+
   return {
     get enabled() {
       return b.enabled;
@@ -92,9 +98,19 @@ export function createBunnyService(config, { fetchImpl = globalThis.fetch } = {}
     },
 
     listVideos({ page = 1, search = '' } = {}) {
-      const params = new URLSearchParams({ page: String(page), itemsPerPage: '100', orderBy: 'date' });
-      if (search) params.set('search', search);
-      return api(`/library/${encodeURIComponent(b.libraryId)}/videos?${params}`);
+      return listVideos({ page, search });
+    },
+
+    /** Todos los videos de la biblioteca (recorre las páginas de a 100, hasta 2000 videos). */
+    async listAllVideos() {
+      const items = [];
+      for (let page = 1; page <= 20; page += 1) {
+        const data = await listVideos({ page });
+        const lote = data?.items ?? [];
+        items.push(...lote);
+        if (lote.length < 100 || items.length >= Number(data?.totalItems ?? 0)) break;
+      }
+      return items;
     },
 
     /**
