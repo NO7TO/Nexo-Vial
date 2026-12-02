@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { Logo } from './Logo.jsx';
 import { Icon } from './Icon.jsx';
+import { ThemeToggle } from './ThemeToggle.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 const LANDING_LINKS = [
@@ -33,19 +34,23 @@ export function SiteHeader() {
       </a>
       <div className="container site-header__inner">
         <Link to={user ? '/app' : '/'} className="site-header__brand" aria-label="Nexo Vial, ir al inicio">
-          <Logo />
+          <Logo variant="auto" />
         </Link>
 
-        <button
-          type="button"
-          className="site-header__toggle"
-          aria-expanded={open}
-          aria-controls="menu-principal"
-          onClick={() => setOpen((v) => !v)}
-        >
-          <Icon name={open ? 'close' : 'menu'} size={24} />
-          <span className="sr-only">{open ? 'Cerrar menú' : 'Abrir menú'}</span>
-        </button>
+        {/* Arriba a la derecha: el modo oscuro y, en el celular, el botón del menú. */}
+        <div className="site-header__end">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="site-header__toggle"
+            aria-expanded={open}
+            aria-controls="menu-principal"
+            onClick={() => setOpen((v) => !v)}
+          >
+            <Icon name={open ? 'close' : 'menu'} size={24} />
+            <span className="sr-only">{open ? 'Cerrar menú' : 'Abrir menú'}</span>
+          </button>
+        </div>
 
         <nav id="menu-principal" className={`site-nav ${open ? 'is-open' : ''}`} aria-label="Principal">
           {inApp && user ? (

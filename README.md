@@ -16,7 +16,7 @@ Sitio de **Nexo Vial** y plataforma de **cursos online** (el primero: **«Capaci
 
 | Área | Implementación |
 | --- | --- |
-| Marca | Logo, colores (azul, celeste, verde agua, blanco) y tipografía Montserrat ([docs/diseno.md](docs/diseno.md)) |
+| Marca | Logo, colores (azul, celeste, verde agua, blanco) y tipografía Montserrat, con **modo oscuro** en azul noche que sigue al sistema o se elige con el interruptor del encabezado ([docs/diseno.md](docs/diseno.md)) |
 | Cursos | Varios cursos, cada uno con su nombre, descripción, dirección (`/cursos/…`), precio, moneda y días de acceso. Se compran por separado (comprar uno no habilita los demás) y también pueden ser gratuitos. Se crean, renombran, ordenan y publican desde **Panel → Cursos**. Con un solo curso la landing lo presenta completo; con varios, muestra el catálogo |
 | Módulos | Cada módulo es de un curso (y se puede mover a otro). Un video por módulo. Se habilitan en orden: para pasar al siguiente hay que ver el video (al menos el 90 %) y aprobar la evaluación. El avance del video se valida contra el tiempo real, así que no alcanza con adelantarlo. Un módulo sin preguntas se aprueba al terminar el video |
 | Evaluaciones | Preguntas de opción múltiple (2 a 6 opciones numeradas, una correcta) corregidas en el servidor. Si no aprueba, solo ve qué preguntas falló; al aprobar ve las respuestas correctas y las explicaciones |
@@ -26,7 +26,7 @@ Sitio de **Nexo Vial** y plataforma de **cursos online** (el primero: **«Capaci
 | Pagos | [Mercado Pago Checkout Pro](docs/pagos.md): pago único por curso que habilita ese curso por los días que tenga configurados (por defecto 90), con confirmación por webhook y al volver al sitio. Los reembolsos quitan el acceso |
 | Cuentas | Email y contraseña o Google (Passport + PKCE), sesión en cookie httpOnly, exportar y eliminar datos (RGPD) |
 | Tareas automáticas | El acceso a cada curso vence solo en su fecha; cada noche se informa cuántos vencieron (y opcionalmente se eliminan las cuentas inactivas tras `PURGE_AFTER_DAYS`) |
-| Tests | 159 de backend (Vitest + Supertest + MongoDB) y 33 de frontend (Testing Library) |
+| Tests | 159 de backend (Vitest + Supertest + MongoDB) y 36 de frontend (Testing Library) |
 
 ## Cómo avanza un alumno
 

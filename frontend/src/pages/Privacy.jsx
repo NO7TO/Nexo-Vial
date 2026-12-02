@@ -149,9 +149,9 @@ export default function Privacy() {
             </tbody>
           </table>
           <p>
-            Además, el navegador guarda una marca local (<code>nexovial:sesion</code>) para recordar si tenés una sesión abierta. No
-            contiene datos personales. El reproductor de videos y la página de pago de Mercado Pago pueden usar sus propias cookies técnicas
-            mientras los usás.
+            Además, el navegador guarda una marca local (<code>nexovial:sesion</code>) para recordar si tenés una sesión abierta y, si
+            elegís el modo claro u oscuro con el interruptor, esa preferencia (<code>nexovial_tema</code>). No contienen datos personales.
+            El reproductor de videos y la página de pago de Mercado Pago pueden usar sus propias cookies técnicas mientras los usás.
           </p>
 
           <h2>8. Seguridad</h2>

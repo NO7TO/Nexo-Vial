@@ -91,7 +91,7 @@
 .preview {
   padding: 24px;
   border-radius: 24px;
-  background: #fff;
+  background: var(--surface);
   color: var(--text);
   box-shadow: 0 30px 70px rgb(0 18 48 / 35%);
 }
@@ -112,6 +112,7 @@
 }
 .preview__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 18px 0;
   list-style: none;
@@ -143,12 +144,12 @@
   height: 28px;
   border-radius: 50%;
   background: var(--sky-50);
-  color: var(--navy);
+  color: var(--ink);
   font-size: 0.85rem;
   font-weight: 700;
 }
 .preview__item--aprobado .preview__num {
-  background: var(--green);
+  background: var(--green-strong);
   color: #fff;
 }
 .preview__item--actual .preview__num {
@@ -184,7 +185,7 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   font-size: 0.85rem;
 }
@@ -214,7 +215,7 @@
 .pillars li {
   padding: 8px 16px;
   border-radius: 999px;
-  background: var(--navy);
+  background: var(--badge-bg);
   color: #fff;
   font-size: 0.82rem;
   font-weight: 700;
@@ -242,7 +243,7 @@
   height: 46px;
   margin-bottom: 14px;
   border-radius: 14px;
-  background: var(--blue);
+  background: var(--primary);
   color: #fff;
 }
 .purpose--teal .purpose__icon {
@@ -264,7 +265,7 @@
   position: relative;
   padding: 28px;
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
 }
@@ -324,7 +325,7 @@
   top: calc(var(--header-h) + 24px);
   padding: 30px;
   border-radius: 24px;
-  background: #fff;
+  background: var(--surface);
   border: 2px solid var(--teal);
   box-shadow: var(--shadow-lg);
 }
@@ -377,7 +378,7 @@
   align-items: flex-start;
   padding: 18px 20px;
   border-radius: 16px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 .program__num {
@@ -387,7 +388,7 @@
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: var(--navy);
+  background: var(--badge-bg);
   color: #fff;
   font-weight: 700;
 }
@@ -487,7 +488,7 @@
 }
 .faq__item {
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 .faq__item summary {
@@ -593,7 +594,8 @@ a.contact__item:hover {
   .course,
   .faq,
   .contact__inner {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): un título largo no ensancha la columna más que la pantalla. */
+    grid-template-columns: minmax(0, 1fr);
   }
   .hero__visual {
     max-width: 520px;
@@ -629,7 +631,7 @@ a.contact__item:hover {
   gap: 20px;
   padding: 26px;
   border-radius: 20px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   transition:

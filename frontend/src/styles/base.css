@@ -11,7 +11,7 @@
   --blue: #045fb1;
   --blue-700: #034c8e;
   --teal: #01aaa5;
-  --teal-700: #00807c;
+  --teal-700: #007a76;
   --sky-50: #ebf2f9;
   --sky-100: #d9e7f5;
   --mint-50: #e8f7f6;
@@ -44,6 +44,71 @@
   --shadow-lg: 0 2px 4px rgb(1 42 103 / 8%), 0 24px 60px rgb(1 42 103 / 16%);
   --header-h: 76px;
   --focus: var(--blue);
+
+  /* Roles (cambian con el tema) */
+  color-scheme: light;
+  --surface: #ffffff; /* tarjetas, paneles, campos */
+  --surface-glass: rgb(255 255 255 / 96%); /* encabezado y barra de guardar, sobre el contenido */
+  --primary: #045fb1; /* fondo de los botones principales (texto blanco) */
+  --primary-hover: #034c8e;
+  --badge-bg: #012a67; /* números y etiquetas sólidas (texto blanco) */
+  --green-strong: #0f7b5f; /* fondos verdes con texto blanco */
+  --red-strong: #b42318; /* fondos rojos con texto blanco */
+  --green-line: #c3e6d6;
+  --green-line-strong: #9bd3bb;
+  --green-soft: #f6fbf8;
+  --amber-line: #f4d9a3;
+  --red-line: #f5c6c2;
+  --red-line-strong: #f0b4ad;
+  --red-soft: #fffafa;
+  --locked-bg: #e7edf4;
+  --shadow-up: 0 -6px 24px rgb(1 42 103 / 8%);
+}
+
+/* ==========================================================================
+   Modo oscuro: azul noche derivado del #012A67 del logo, turquesa #01AAA5 de acento.
+   /tema.js pone data-tema="oscuro" o "claro" en <html> antes de pintar (según la
+   elección guardada o, si no hay, la configuración del sistema). Contraste AA.
+   ========================================================================== */
+:root[data-tema='oscuro'] {
+  color-scheme: dark;
+  --ink: #f1f6fc;
+  --text: #cfdbea;
+  --muted: #97abc6;
+  --line: #1e3a63;
+  --line-strong: #36598c;
+  --bg: #06152b;
+  --bg-tint: #0a1d39;
+  --surface: #0e2547;
+  --surface-glass: rgb(7 22 45 / 94%);
+  --sky-50: #13325c;
+  --sky-100: #1d4170;
+  --mint-50: #0b3940;
+  --mint-100: #12525a;
+  --blue: #6ab4ff;
+  --blue-700: #9ccfff;
+  --teal-700: #4ad6cd;
+  --primary: #0b6bc6;
+  --primary-hover: #0a5eae;
+  --badge-bg: #17498a;
+  --green: #5bd6a6;
+  --green-50: #0d3a2f;
+  --green-line: #1e5a47;
+  --green-line-strong: #2a7a5f;
+  --green-soft: #0f2f45;
+  --amber: #f5b65b;
+  --amber-50: #3a2a0e;
+  --amber-line: #6b4b16;
+  --red: #ff8f84;
+  --red-50: #3d1517;
+  --red-line: #6e2a2a;
+  --red-line-strong: #8f3a36;
+  --red-soft: #2b2140;
+  --locked-bg: #1a2f4f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 30px rgb(0 0 0 / 30%);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 35%), 0 24px 60px rgb(0 0 0 / 45%);
+  --shadow-up: 0 -6px 24px rgb(0 0 0 / 35%);
+  --focus: #7fe3dc;
 }
 
 /* --- Reset mínimo --- */
@@ -208,7 +273,7 @@ main:focus {
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--sky-50);
-  color: var(--navy);
+  color: var(--ink);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -280,12 +345,12 @@ main:focus {
   width: 100%;
 }
 .btn--primary {
-  background: var(--blue);
+  background: var(--primary);
   color: #fff;
   box-shadow: 0 6px 18px rgb(4 95 177 / 24%);
 }
 .btn--primary:hover:not(:disabled) {
-  background: var(--blue-700);
+  background: var(--primary-hover);
   color: #fff;
 }
 .btn--dark {
@@ -301,7 +366,7 @@ main:focus {
   color: var(--navy);
 }
 .btn--light:hover:not(:disabled) {
-  background: var(--sky-50);
+  background: #ebf2f9;
   color: var(--navy);
 }
 .btn--ghost-light {
@@ -316,21 +381,21 @@ main:focus {
 }
 .btn--ghost {
   background: transparent;
-  color: var(--navy);
+  color: var(--ink);
 }
 .btn--ghost:hover:not(:disabled) {
   background: var(--sky-50);
-  color: var(--navy);
+  color: var(--ink);
 }
 .btn--outline {
-  background: #fff;
-  color: var(--navy);
+  background: var(--surface);
+  color: var(--ink);
   border-color: var(--line-strong);
 }
 .btn--outline:hover:not(:disabled) {
   background: var(--bg-tint);
   border-color: var(--blue);
-  color: var(--navy);
+  color: var(--ink);
 }
 .btn--teal {
   background: var(--teal);
@@ -341,7 +406,7 @@ main:focus {
   color: var(--navy);
 }
 .btn--danger {
-  background: var(--red);
+  background: var(--red-strong);
   color: #fff;
 }
 .btn--danger:hover:not(:disabled) {
@@ -354,6 +419,13 @@ main:focus {
   display: block;
   height: 40px;
   width: auto;
+}
+.logo--tema-oscuro,
+:root[data-tema='oscuro'] .logo--tema-claro {
+  display: none;
+}
+:root[data-tema='oscuro'] .logo--tema-oscuro {
+  display: block;
 }
 .logo--sm {
   height: 32px;
@@ -369,7 +441,7 @@ main:focus {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgb(255 255 255 / 96%);
+  background: var(--surface-glass);
   backdrop-filter: saturate(160%) blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -393,14 +465,77 @@ main:focus {
   height: 46px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
-  color: var(--navy);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
 }
 .site-nav {
   display: flex;
   align-items: center;
   gap: 24px;
+  order: 2;
+  margin-left: auto;
+}
+/* Interruptor de tema (y, en el celular, el botón del menú): siempre arriba a la derecha. */
+.site-header__end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  order: 3;
+}
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.theme-toggle__track {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--sky-50);
+  transition: background-color 0.2s;
+}
+.theme-toggle__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: #b26b00;
+  box-shadow: 0 1px 3px rgb(1 42 103 / 25%);
+  transition: transform 0.2s;
+}
+.theme-toggle[aria-checked='true'] .theme-toggle__thumb {
+  transform: translateX(24px);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+}
+.theme-toggle:hover .theme-toggle__track {
+  border-color: var(--blue);
+}
+/* En oscuro: perilla clara con la luna en azul marino, para que se vea bien la posición. */
+:root[data-tema='oscuro'] .theme-toggle__track {
+  background: var(--sky-100);
+}
+:root[data-tema='oscuro'] .theme-toggle__thumb {
+  background: #e8f1fb;
+  color: #012a67;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle__track,
+  .theme-toggle__thumb {
+    transition: none;
+  }
 }
 .site-nav__links {
   display: flex;
@@ -417,11 +552,11 @@ main:focus {
   text-decoration: none;
 }
 .site-nav__links a:hover {
-  color: var(--navy);
+  color: var(--ink);
   background: var(--sky-50);
 }
 .site-nav__links a[aria-current='page'] {
-  color: var(--navy);
+  color: var(--ink);
   font-weight: 600;
   box-shadow: inset 0 -3px 0 var(--teal);
 }
@@ -444,7 +579,7 @@ main:focus {
     align-items: stretch;
     gap: 16px;
     padding: 16px 20px 24px;
-    background: #fff;
+    background: var(--surface);
     border-bottom: 1px solid var(--line);
     box-shadow: var(--shadow-lg);
   }
@@ -575,7 +710,7 @@ main:focus {
 }
 .alert--success {
   background: var(--green-50);
-  border-color: #c3e6d6;
+  border-color: var(--green-line);
   border-left-color: var(--green);
 }
 .alert--success .alert__icon {
@@ -583,7 +718,7 @@ main:focus {
 }
 .alert--warning {
   background: var(--amber-50);
-  border-color: #f4d9a3;
+  border-color: var(--amber-line);
   border-left-color: var(--amber);
 }
 .alert--warning .alert__icon {
@@ -591,7 +726,7 @@ main:focus {
 }
 .alert--danger {
   background: var(--red-50);
-  border-color: #f5c6c2;
+  border-color: var(--red-line);
   border-left-color: var(--red);
 }
 .alert--danger .alert__icon {
@@ -628,7 +763,7 @@ main:focus {
   padding: 0 14px;
   border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-size: 1rem;
   transition:

@@ -13,7 +13,7 @@
 | **Rectificación** | "Mi cuenta → Datos personales" (`PATCH /api/account`). |
 | **Supresión** | "Mi cuenta → Eliminar mi cuenta" (`DELETE /api/account`): borra la cuenta, sus accesos y su avance al instante. Los pagos se conservan sin datos personales (obligación contable). |
 | **Limitación del plazo de conservación** | El acceso a cada curso vence solo en su fecha. Con `PURGE_AFTER_DAYS` (recomendado 365), cada noche se eliminan las cuentas de alumnos cuyos accesos vencieron todos hace más de ese plazo y que no volvieron a ingresar. |
-| **Cookies** | Solo técnicas (`nexovial_sesion`, `nexovial_oauth`): no requieren banner de consentimiento. Sin analítica ni publicidad. |
+| **Cookies** | Solo técnicas (`nexovial_sesion`, `nexovial_oauth`): no requieren banner de consentimiento. Sin analítica ni publicidad. En el navegador se guardan además dos preferencias sin datos personales: la marca de sesión y el tema claro u oscuro elegido (`nexovial_tema`). |
 | **Terceros en el navegador** | Fuentes auto-alojadas (sin Google Fonts), sin scripts externos ni trackers. Solo el reproductor de Bunny Stream (iframe, al ver un módulo) y la página de pago de Mercado Pago (al comprar). Content-Security-Policy restrictiva. |
 | **Seguridad** | HTTPS + HSTS, bcrypt, cookies httpOnly/Secure/SameSite, protección CSRF (SameSite + Origin), rate limit, validación de entradas, enlaces de video temporales, errores sin detalles internos en producción, logs sin IPs ni tokens. |
 

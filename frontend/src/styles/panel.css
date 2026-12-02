@@ -15,7 +15,7 @@
   overflow-y: auto;
   padding: 24px 16px;
   border-right: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
 }
 .panel-nav__who {
   display: flex;
@@ -60,7 +60,7 @@
 }
 .panel-nav__link:hover {
   background: var(--sky-50);
-  color: var(--navy);
+  color: var(--ink);
 }
 .panel-nav__link.is-active {
   background: var(--sky-50);
@@ -120,7 +120,7 @@
   padding: 18px 20px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--surface);
   color: inherit;
   text-decoration: none;
 }
@@ -208,7 +208,7 @@
   padding: 0 14px 0 42px;
   border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
 }
@@ -263,7 +263,7 @@
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
 }
 .admin-row__num {
   display: grid;
@@ -272,7 +272,7 @@
   height: 34px;
   border-radius: 50%;
   background: var(--sky-50);
-  color: var(--navy);
+  color: var(--ink);
   font-weight: 700;
   font-size: 0.9rem;
 }
@@ -361,10 +361,10 @@
   padding: 16px 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--surface);
 }
 .publish-bar--on {
-  border-color: #c3e6d6;
+  border-color: var(--green-line);
   background: var(--green-50);
 }
 .publish-bar p {
@@ -391,13 +391,13 @@
   padding: 14px 18px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: rgb(255 255 255 / 96%);
-  box-shadow: 0 -6px 24px rgb(1 42 103 / 8%);
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-up);
   color: var(--muted);
   font-size: 0.95rem;
 }
 .save-bar--dirty {
-  border-color: #f1cf8d;
+  border-color: var(--amber-line);
   color: var(--amber);
   font-weight: 600;
 }
@@ -469,7 +469,7 @@
   gap: 8px;
   max-width: 420px;
   padding: 12px 14px;
-  border: 1px solid #f0c2bd;
+  border: 1px solid var(--red-line);
   border-radius: 12px;
   background: var(--red-50);
   font-size: 0.92rem;
@@ -519,7 +519,7 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
 }
 .picker__item img {
   width: 96px;
@@ -568,10 +568,10 @@
   padding: 18px;
   border: 1.5px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
 }
 .q-edit--error fieldset {
-  border-color: #f0b4ad;
+  border-color: var(--red-line-strong);
 }
 .q-edit__legend {
   padding: 0 6px;
@@ -842,12 +842,15 @@
 /* --- Cursos: selector y ficha del alumno por curso --- */
 .course-select {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
+  max-width: 100%;
   font-weight: 600;
 }
 .course-select select {
-  min-width: min(320px, 70vw);
+  width: 320px;
+  max-width: 100%;
 }
 .toolbar__check {
   font-size: 0.92rem;

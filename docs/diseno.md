@@ -15,13 +15,35 @@ La identidad sale del material de **Nexo Vial** (logo y hoja de marca en `docs/m
 | `--navy` | `#012A67` | Títulos, pie, fondos oscuros |
 | `--blue` | `#045FB1` | Botones principales y enlaces (contraste 6,4:1 con blanco) |
 | `--teal` | `#01AAA5` | Acentos, progreso, «Publicar» (texto oscuro encima, nunca blanco) |
-| `--teal-700` | `#00807C` | Textos en verde agua sobre blanco |
+| `--teal-700` | `#007A76` | Textos en verde agua sobre blanco y fondos suaves |
 | `--sky-50` / `--mint-50` | `#EBF2F9` / `#E8F7F6` | Fondos suaves, opciones seleccionadas |
 | `--gradient` | `#0F3F81 → #00879C → #02B5B9` | Degradé de marca |
 | `--gradient-deep` | `#012A67 → #0F3F81 → #00748A` | Degradé para poner texto blanco encima (hero, tarjeta de compra) |
 | `--green` / `--amber` / `--red` | `#0F7B5F` / `#9A5300` / `#B42318` | Aprobado / por vencer o en proceso / error o vencido |
 
 Todos los pares de texto cumplen contraste WCAG AA.
+
+## Modo oscuro
+
+Azul noche derivado del `#012A67` del logo, con el verde agua `#01AAA5` como acento. Por defecto sigue la configuración del celular o la computadora; el **interruptor arriba a la derecha** del encabezado (también en el celular, al lado del menú) lo cambia y la elección se recuerda en ese navegador. Si se elige lo mismo que tiene el sistema, deja de guardarse y vuelve a seguir al sistema.
+
+| Rol | Claro | Oscuro |
+| --- | --- | --- |
+| Fondo de la página (`--bg`) | `#FFFFFF` | `#06152B` |
+| Secciones alternas (`--bg-tint`) | `#F4F8FC` | `#0A1D39` |
+| Tarjetas, paneles y campos (`--surface`) | `#FFFFFF` | `#0E2547` |
+| Títulos (`--ink`) | `#012A67` | `#F1F6FC` |
+| Texto (`--text`) / secundario (`--muted`) | `#24364F` / `#56677D` | `#CFDBEA` / `#97ABC6` |
+| Enlaces (`--blue`) | `#045FB1` | `#6AB4FF` |
+| Verde agua para textos (`--teal-700`) | `#007A76` | `#4AD6CD` |
+| Botón principal (`--primary`, texto blanco) | `#045FB1` | `#0B6BC6` |
+| Aprobado / por vencer / error (texto) | `#0F7B5F` / `#9A5300` / `#B42318` | `#5BD6A6` / `#F5B65B` / `#FF8F84` |
+
+- Cómo funciona: `frontend/public/tema.js` (en el `<head>`, archivo aparte porque la Content-Security-Policy no permite scripts en línea) pone `data-tema="oscuro"` o `"claro"` en `<html>` antes de pintar, así no hay destello. Los colores oscuros están en `base.css`, bajo `:root[data-tema='oscuro']`.
+- Lo que va sobre colores de marca fijos (portada, tarjeta de compra, pie, botones verde agua y blancos sobre el degradé) se ve igual en los dos temas.
+- El encabezado usa el logo con «NEXO» en blanco; el botón de Google pasa a su versión oscura oficial.
+- Para un componente nuevo, usá los roles (`--surface`, `--ink`, `--text`, `--muted`, `--line`…) en lugar de colores fijos y queda listo para los dos temas.
+- Revisado con axe-core: todas las pantallas (sitio, curso, evaluación, cuenta y panel) cumplen contraste AA en los dos temas.
 
 ## Componentes
 
