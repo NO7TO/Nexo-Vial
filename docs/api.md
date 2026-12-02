@@ -10,13 +10,13 @@ Errores con formato uniforme:
 
 | Código HTTP | `code` habituales |
 | --- | --- |
-| 400 | `datos_invalidos`, `pago_no_corresponde`, `orden_invalido`, `autodegradacion` |
+| 400 | `datos_invalidos`, `pago_no_corresponde`, `orden_invalido`, `autodegradacion`, `enlace_invalido`, `contrasena_incorrecta` |
 | 401 | `no_autenticado`, `credenciales_invalidas`, `usar_google`, `token_stream_invalido` |
 | 403 | `sin_compra`, `acceso_expirado`, `usuario_inactivo`, `modulo_bloqueado`, `sin_permiso`, `origen_no_permitido` |
 | 404 | `curso_no_encontrado`, `modulo_no_encontrado`, `pago_no_encontrado`, `usuario_no_encontrado`, `sin_cursos` |
 | 409 | `email_en_uso`, `video_no_visto`, `video_no_disponible`, `sin_preguntas`, `modulo_incompleto`, `precio_no_definido`, `curso_gratis`, `slug_en_uso`, `curso_con_modulos`, `curso_con_alumnos` |
 | 429 | `demasiadas_solicitudes`, `intento_muy_rapido` |
-| 503 | `pagos_no_disponibles`, `bunny_no_configurado` |
+| 503 | `pagos_no_disponibles`, `bunny_no_configurado`, `email_no_configurado` |
 
 Los `403` de un módulo (`sin_compra`, `acceso_expirado`, `modulo_bloqueado`…) traen además `curso` con la dirección del curso (para ofrecer comprarlo o volver a él).
 
@@ -29,8 +29,13 @@ Los `403` de un módulo (`sin_compra`, `acceso_expirado`, `modulo_bloqueado`…)
 | `POST /api/auth/logout` | `204` |
 | `GET /api/auth/me` | `{ user, cuenta }` o `{ user: null, cuenta: null }` |
 | `GET /api/auth/google` → `/api/auth/google/callback` | Login con Google (OAuth 2.0 + PKCE). Vuelve a `/app` o a `/ingresar?error=…` |
+| `POST /api/auth/olvide` | `{ email }` → `{ ok: true, minutos }` exista o no la cuenta; si existe, le manda el enlace (como máximo uno por minuto). `503 email_no_configurado` sin SMTP |
+| `POST /api/auth/restablecer/verificar` | `{ token }` → `{ valido: true, email }` o `{ valido: false }` |
+| `POST /api/auth/restablecer` | `{ token, password }` → `{ user, cuenta }` con la sesión abierta. Invalida el enlace y cierra las demás sesiones. `400 enlace_invalido` si venció o ya se usó |
 
 `cuenta` es el estado de la cuenta: `{ rol, activo, staff }`. El acceso es **por curso**.
+
+El enlace para restablecer la contraseña es `https://tu-dominio/restablecer#token=…` (43 caracteres, un solo uso). El código va en el fragmento (`#`) y la API lo recibe siempre en el cuerpo del pedido, nunca en una URL; en la base se guarda solo su hash SHA-256. Cambiar la contraseña (por enlace, desde Mi cuenta o con `npm run user:password`) cierra todas las sesiones abiertas de esa cuenta.
 
 ## Cursos
 
@@ -92,6 +97,7 @@ Cada pedido exige acceso vigente al curso del módulo. Los módulos se numeran e
 | `GET /api/panel/alumnos?curso=&buscar=&pagina=&todos=1` · `GET /api/panel/alumnos/:id` | staff | Alumnos de un curso con su acceso y avance (con `todos=1`, también los que no lo tienen) · ficha con acceso, avance e intentos en cada curso |
 | `GET /api/panel/usuarios?buscar=&rol=&pagina=` | admin | Todas las cuentas, con `cursos_vigentes` |
 | `PATCH /api/panel/usuarios/:id` | admin | `{ rol?, activo?, acceso?: { accion: 'extender', curso, dias } \| { accion: 'quitar', curso } }` |
+| `POST /api/panel/usuarios/:id/restablecer` | admin | Enlace para elegir una contraseña nueva, válido 24 horas: `{}` → `{ url, expira_en }` · `{ enviar: true }` se lo manda por email → `{ enviado: true, email, expira_en }` |
 | `GET /api/panel/pagos` | admin | Últimos 200 pagos, con su curso |
 
 ## Cuenta (RGPD)
@@ -100,6 +106,7 @@ Cada pedido exige acceso vigente al curso del módulo. Los módulos se numeran e
 | --- | --- |
 | `GET /api/account/export` | Datos personales, accesos a cursos, avance y pagos (JSON) |
 | `PATCH /api/account` | `{ "nombre": "…" }` |
+| `POST /api/account/contrasena` | `{ actual, nueva }` (sin `actual` si la cuenta es solo de Google: crea la contraseña) → `{ user, cuenta }`. Cierra las sesiones de los otros dispositivos y renueva la de este. `400 contrasena_incorrecta` |
 | `DELETE /api/account` | `{ "confirmacion": "ELIMINAR" }` → borra la cuenta y el avance; los pagos quedan sin datos personales (`204`) |
 
 ## Límites por IP (configurables)
@@ -109,6 +116,7 @@ Cada pedido exige acceso vigente al curso del módulo. Los módulos se numeran e
 | Toda la API | 300 |
 | Login | 10 intentos **fallidos** |
 | Registro | 10 |
+| Contraseña olvidada (pedir, verificar y usar enlaces) | 10 |
 | Streaming y miniaturas | 3000 |
 
 `GET /api/health` devuelve el estado de la API y de la base.

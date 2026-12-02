@@ -646,6 +646,8 @@
 }
 .manage {
   display: grid;
+  /* minmax(0, 1fr): el contenido largo (como un enlace) no puede ensanchar la tarjeta. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
   padding: 16px;
@@ -674,6 +676,34 @@
 }
 .manage .btn {
   justify-self: start;
+}
+.manage--below {
+  margin-top: 16px;
+}
+.reset-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+.reset-link .field__label {
+  margin: 0;
+}
+/* En pantallas angostas el botón «Copiar» baja debajo del enlace. */
+.reset-link__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reset-link__row .field__input {
+  flex: 1 1 240px;
+  width: 100%;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+}
+.reset-link__row .btn {
+  flex: none;
 }
 .mini-progress {
   display: flex;

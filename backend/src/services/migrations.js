@@ -26,12 +26,17 @@ export async function runMigrations({ config, logger } = {}) {
   let accesos = 0;
   for (const u of usuarios) {
     // Upsert: si otra instancia de la API migra al mismo tiempo, no se duplica (índice único usuario + curso).
-    const r = await Acceso.updateOne(
-      { usuario: u._id, curso: curso._id },
-      { $setOnInsert: { fecha_expiracion: u.fecha_expiracion, origen: 'migracion' } },
-      { upsert: true },
-    );
-    accesos += r.upsertedCount ?? 0;
+    try {
+      const r = await Acceso.updateOne(
+        { usuario: u._id, curso: curso._id },
+        { $setOnInsert: { fecha_expiracion: u.fecha_expiracion, origen: 'migracion' } },
+        { upsert: true },
+      );
+      accesos += r.upsertedCount ?? 0;
+    } catch (err) {
+      // Dos upserts simultáneos: el otro ya lo creó, que es lo que se quería.
+      if (err?.code !== 11000) throw err;
+    }
     // Antes el vencimiento desactivaba la cuenta; ahora vence solo el acceso a cada curso.
     const desactivadaPorVencer = u.rol === 'alumno' && !u.activo && u.fecha_desactivacion && u.fecha_expiracion <= u.fecha_desactivacion;
     await User.updateOne(

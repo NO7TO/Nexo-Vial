@@ -7,7 +7,7 @@ import { Alert } from '../components/Alert.jsx';
 import { Spinner } from '../components/PageLoader.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { safeNext } from '../auth/RequireAuth.jsx';
-import { fieldErrors } from '../lib/errors.js';
+import { errorContrasena, fieldErrors } from '../lib/errors.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -15,7 +15,8 @@ function validar(form) {
   const e = {};
   if (form.nombre.trim().length < 2) e.nombre = 'Ingresá tu nombre (mínimo 2 caracteres).';
   if (!EMAIL_RE.test(form.email.trim())) e.email = 'Ingresá un email válido.';
-  if (form.password.length < 8) e.password = 'La contraseña debe tener al menos 8 caracteres.';
+  const password = errorContrasena(form.password);
+  if (password) e.password = password;
   if (!form.acepta_privacidad) e.acepta_privacidad = 'Para crear la cuenta tenés que aceptar la Política de privacidad.';
   return e;
 }

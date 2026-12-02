@@ -9,7 +9,7 @@ import { FormField } from '../components/FormField.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Spinner } from '../components/PageLoader.jsx';
 import { formatDate, formatMoney, PAGO_ESTADO, ROL_LABEL } from '../lib/format.js';
-import { fieldErrors } from '../lib/errors.js';
+import { erroresContrasenaNueva, fieldErrors } from '../lib/errors.js';
 import '../styles/app.css';
 
 const PROVEEDORES = { local: 'Email y contraseña', google: 'Google' };
@@ -93,6 +93,102 @@ function MisAccesos({ isStaff }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const SIN_CONTRASENA = { actual: '', nueva: '', repetida: '' };
+
+/** Cambiar la contraseña, o crear una si la cuenta es solo de Google. */
+function Contrasena({ user, onUser }) {
+  const tiene = Boolean(user?.proveedores?.includes('local'));
+  const [form, setForm] = useState(SIN_CONTRASENA);
+  const [errors, setErrors] = useState({});
+  const [aviso, setAviso] = useState(null);
+  const [fallo, setFallo] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const update = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const local = erroresContrasenaNueva(form.nueva, form.repetida);
+    if (tiene && !form.actual) local.actual = 'Ingresá tu contraseña actual.';
+    setErrors(local);
+    setAviso(null);
+    setFallo(null);
+    if (Object.keys(local).length) return;
+    setSaving(true);
+    try {
+      const { user: actualizado } = await api.cambiarContrasena(tiene ? { actual: form.actual, nueva: form.nueva } : { nueva: form.nueva });
+      onUser(actualizado);
+      setForm(SIN_CONTRASENA);
+      setAviso(
+        tiene
+          ? 'Cambiamos tu contraseña. Por seguridad, cerramos la sesión en tus otros dispositivos.'
+          : 'Listo: ahora también podés ingresar con tu email y esta contraseña.',
+      );
+    } catch (err) {
+      const campos = fieldErrors(err);
+      if (Object.keys(campos).length) setErrors(campos);
+      else setFallo(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="panel" aria-labelledby="contrasena-title">
+      <h2 id="contrasena-title">Contraseña</h2>
+      {tiene ? (
+        <p>
+          Al cambiarla, se cierra la sesión en tus otros dispositivos. ¿No te acordás de la actual?{' '}
+          <Link to="/olvide" state={{ email: user.email }}>
+            Pedí un enlace por email
+          </Link>
+          .
+        </p>
+      ) : (
+        <p>Ingresás con Google. Si querés, creá una contraseña para entrar también con tu email.</p>
+      )}
+      {aviso ? <Alert tone="success">{aviso}</Alert> : null}
+      {fallo ? <Alert tone="danger">{fallo}</Alert> : null}
+      <form onSubmit={submit} noValidate className="form form--inline">
+        {/* Para que el gestor de contraseñas guarde la nueva en esta cuenta. */}
+        <input type="email" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
+        {tiene ? (
+          <FormField
+            label="Contraseña actual"
+            name="actual"
+            type="password"
+            autoComplete="current-password"
+            value={form.actual}
+            onChange={update}
+            error={errors.actual}
+          />
+        ) : null}
+        <FormField
+          label="Contraseña nueva"
+          name="nueva"
+          type="password"
+          autoComplete="new-password"
+          hint="Mínimo 8 caracteres."
+          value={form.nueva}
+          onChange={update}
+          error={errors.nueva}
+        />
+        <FormField
+          label="Repetí la contraseña nueva"
+          name="repetida"
+          type="password"
+          autoComplete="new-password"
+          value={form.repetida}
+          onChange={update}
+          error={errors.repetida}
+        />
+        <button type="submit" className="btn btn--primary" disabled={saving}>
+          {saving ? <Spinner /> : <Icon name="lock" />} {tiene ? 'Cambiar contraseña' : 'Crear contraseña'}
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -217,6 +313,8 @@ export default function Account() {
               </button>
             </form>
           </section>
+
+          <Contrasena user={user} onUser={setUser} />
 
           <section className="panel" aria-labelledby="privacidad-title">
             <h2 id="privacidad-title">Privacidad</h2>

@@ -76,6 +76,10 @@ export default function Privacy() {
               email, tu avance y los resultados de tus evaluaciones (ejecución del contrato).
             </li>
             <li>
+              <strong>Recuperar tu cuenta:</strong> si pedís restablecer tu contraseña (o le pedís ayuda a un administrador), te mandamos a
+              tu email un enlace que vence y sirve una sola vez (ejecución del contrato). No te mandamos emails publicitarios.
+            </li>
+            <li>
               <strong>Seguridad</strong> (prevenir accesos indebidos y abusos): interés legítimo (art. 6.1.f RGPD).
             </li>
             <li>
@@ -96,8 +100,9 @@ export default function Privacy() {
           <p>
             Solo con proveedores que nos ayudan a operar la plataforma y que actúan como encargados del tratamiento bajo contrato:
             alojamiento del sitio y de la API, base de datos (MongoDB Atlas), almacenamiento y reproducción de los videos (Bunny Stream, que
-            recibe datos técnicos de tu conexión, como la IP, para entregarte el video) y Google (solo si elegís ingresar con Google). Los
-            pagos los procesa Mercado Pago, que trata tus datos de pago según su propia política de privacidad. Algunos de estos proveedores
+            recibe datos técnicos de tu conexión, como la IP, para entregarte el video), el servicio de correo con el que te enviamos los
+            emails de la plataforma (como el enlace para restablecer tu contraseña) y Google (solo si elegís ingresar con Google). Los pagos
+            los procesa Mercado Pago, que trata tus datos de pago según su propia política de privacidad. Algunos de estos proveedores
             pueden estar fuera de tu país; en ese caso exigimos garantías adecuadas (por ejemplo, cláusulas contractuales tipo de la
             Comisión Europea).
           </p>
@@ -150,14 +155,17 @@ export default function Privacy() {
           </table>
           <p>
             Además, el navegador guarda una marca local (<code>nexovial:sesion</code>) para recordar si tenés una sesión abierta y, si
-            elegís el modo claro u oscuro con el interruptor, esa preferencia (<code>nexovial_tema</code>). No contienen datos personales.
-            El reproductor de videos y la página de pago de Mercado Pago pueden usar sus propias cookies técnicas mientras los usás.
+            elegís el modo claro u oscuro con el interruptor, esa preferencia (<code>nexovial_tema</code>). Mientras elegís una contraseña
+            nueva con un enlace, la pestaña guarda el código de ese enlace (<code>nexovial:restablecer</code>) y lo borra al terminar. No
+            contienen datos personales. El reproductor de videos y la página de pago de Mercado Pago pueden usar sus propias cookies
+            técnicas mientras los usás.
           </p>
 
           <h2>8. Seguridad</h2>
           <p>
-            Usamos conexiones cifradas (HTTPS), contraseñas con hash, sesiones firmadas, enlaces de video temporales, verificación de las
-            notificaciones de pago y límites de intentos para proteger tu información.
+            Usamos conexiones cifradas (HTTPS), contraseñas con hash, sesiones firmadas, enlaces de video temporales, enlaces de un solo uso
+            y con vencimiento para restablecer la contraseña, verificación de las notificaciones de pago y límites de intentos para proteger
+            tu información. Al cambiar tu contraseña se cierran las sesiones abiertas en tus otros dispositivos.
           </p>
 
           <h2>9. Menores de edad</h2>

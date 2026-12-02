@@ -104,6 +104,19 @@ const schema = z.object({
   MP_ACCESS_TOKEN: optionalString,
   MP_WEBHOOK_SECRET: optionalString,
   MP_STATEMENT_DESCRIPTOR: z.string().trim().max(22).default('NEXOVIAL'),
+
+  // Emails (enlaces para restablecer la contraseña). Con el correo de nexovial.site en Hostinger:
+  // SMTP_HOST=smtp.hostinger.com, SMTP_PORT=465, usuario = la dirección completa.
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_SECURE: optionalString,
+  SMTP_USER: optionalString,
+  SMTP_PASS: optionalString,
+  EMAIL_FROM: optionalString,
+  // Solo desarrollo: en lugar de enviar los emails, los muestra en el log (se ignora en producción).
+  EMAIL_LOG: bool(false),
+  // Minutos que dura el enlace que se pide con «¿Olvidaste tu contraseña?».
+  RESET_MINUTOS: z.coerce.number().int().min(5).max(1440).default(60),
 });
 
 /** Carga backend/.env (si existe) sin pisar variables ya definidas en el entorno. */
@@ -235,6 +248,20 @@ export function loadConfig(env = process.env, { warn = (m) => console.warn(`[con
       tokenKey: e.BUNNY_TOKEN_KEY,
       cdnHostname: e.BUNNY_CDN_HOSTNAME?.replace(/^https?:\/\//, '').replace(/\/+$/, ''),
       webhookSecret: e.BUNNY_WEBHOOK_SECRET,
+    }),
+    email: Object.freeze({
+      smtp: Object.freeze({
+        host: e.SMTP_HOST,
+        port: e.SMTP_PORT,
+        secure: e.SMTP_SECURE !== undefined ? TRUE_VALUES.includes(e.SMTP_SECURE.toLowerCase()) : e.SMTP_PORT === 465,
+        user: e.SMTP_USER,
+        pass: e.SMTP_PASS,
+      }),
+      smtpEnabled: Boolean(e.SMTP_HOST && e.SMTP_USER && e.SMTP_PASS),
+      from: e.EMAIL_FROM ?? (e.SMTP_USER ? `Nexo Vial <${e.SMTP_USER}>` : 'Nexo Vial <no-responder@localhost>'),
+      // Los enlaces de restablecimiento nunca se escriben en el log en producción.
+      log: e.EMAIL_LOG && !isProduction,
+      resetMinutes: e.RESET_MINUTOS,
     }),
     mercadopago: Object.freeze({
       enabled: Boolean(e.MP_ACCESS_TOKEN),

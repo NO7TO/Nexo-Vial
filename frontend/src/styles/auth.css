@@ -60,6 +60,28 @@
 .auth__alert {
   margin-bottom: 20px;
 }
+.auth__forgot {
+  margin: -8px 0 0;
+  text-align: right;
+  font-size: 0.92rem;
+}
+.auth__forgot a {
+  font-weight: 600;
+}
+/* Pantallas de resultado (enlace enviado, enlace vencido, contraseña guardada). */
+.auth__done {
+  display: grid;
+  gap: 18px;
+}
+.auth__title + .auth__done {
+  margin-top: 20px;
+}
+.auth__done > p {
+  margin: 0;
+}
+.auth__done > .btn:not(.btn--block) {
+  justify-self: start;
+}
 .auth__legal {
   margin: 10px 0 0;
   text-align: center;

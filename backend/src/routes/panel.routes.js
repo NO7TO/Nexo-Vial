@@ -86,6 +86,8 @@ const usuarioPatch = z.object({
     .optional(),
 });
 
+const restablecerSchema = z.object({ enviar: z.boolean().optional().default(false) });
+
 const cursoCampos = {
   titulo,
   descripcion: z.string().trim().max(2000, 'La descripción es demasiado larga.'),
@@ -201,7 +203,7 @@ const listaCursos = async () =>
     publicado: c.publicado,
   }));
 
-export function createPanelRouter({ config, storage, bunny, logger }) {
+export function createPanelRouter({ config, storage, bunny, passwords, mailer, logger }) {
   const router = Router();
   const staff = requireRole('instructor', 'admin');
   const admin = requireRole('admin');
@@ -238,7 +240,12 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     }
     res.json({
       resumen,
-      integraciones: { bunny: bunny.enabled, mercadopago: config.mercadopago.enabled, mercadopago_prueba: config.mercadopago.testMode },
+      integraciones: {
+        bunny: bunny.enabled,
+        mercadopago: config.mercadopago.enabled,
+        mercadopago_prueba: config.mercadopago.testMode,
+        email: mailer.enabled,
+      },
     });
   });
 
@@ -720,6 +727,7 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
       .lean();
     res.json({
       alumno: serializeUsuario(alumno),
+      email_habilitado: mailer.enabled,
       cursos: visibles.map((c) => {
         const propios = modulos.filter((m) => String(m.curso) === String(c._id));
         const states = buildCourseState(propios, progresos, { staff: false });
@@ -805,6 +813,27 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     }
     logger.info('Usuario actualizado desde el panel', { userId: usuario.id, por: req.user.id, cambios: Object.keys(req.valid.body) });
     res.json({ usuario: serializeUsuario(usuario.toObject()), acceso: accesoCurso });
+  });
+
+  // Enlace para que la persona elija una contraseña nueva: se le manda por email o el admin lo copia
+  // (por ejemplo, para mandarlo por WhatsApp). Vence en 24 horas y se puede usar una sola vez.
+  router.post('/usuarios/:id/restablecer', admin, validateObjectId(), validate(restablecerSchema), async (req, res) => {
+    const usuario = await User.findById(req.params.id);
+    if (!usuario) throw new HttpError(404, 'No encontramos ese usuario.', { code: 'usuario_no_encontrado' });
+    const minutos = 24 * 60;
+    if (req.valid.body.enviar && !mailer.enabled) {
+      throw new HttpError(503, 'El envío de emails no está configurado: generá el enlace y mandáselo vos.', {
+        code: 'email_no_configurado',
+      });
+    }
+    if (req.valid.body.enviar) {
+      const { expira_en } = await passwords.enviarEnlace(usuario, minutos);
+      logger.info('Enlace para restablecer la contraseña enviado por un admin', { userId: usuario.id, por: req.user.id });
+      return res.json({ enviado: true, email: usuario.email, expira_en });
+    }
+    const { url, expira_en } = await passwords.crearEnlace(usuario, minutos);
+    logger.info('Enlace para restablecer la contraseña generado por un admin', { userId: usuario.id, por: req.user.id });
+    return res.json({ url, expira_en });
   });
 
   router.get('/pagos', admin, async (req, res) => {

@@ -19,6 +19,8 @@ export function formatDuration(totalSeconds = 0) {
 }
 
 export const pluralDias = (n) => (n === 1 ? '1 día' : `${n} días`);
+/** 60 → «1 hora», 1440 → «24 horas», 90 → «90 minutos». */
+export const formatMinutos = (m) => (m % 60 === 0 ? (m === 60 ? '1 hora' : `${m / 60} horas`) : m === 1 ? '1 minuto' : `${m} minutos`);
 export const pluralModulos = (n) => (n === 1 ? '1 módulo' : `${n} módulos`);
 
 export const firstName = (nombre = '') => nombre.trim().split(/\s+/)[0] || '';

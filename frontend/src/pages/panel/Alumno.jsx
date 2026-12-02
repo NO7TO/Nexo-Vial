@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
@@ -75,8 +75,102 @@ function AccesoCurso({ alumno, curso, acceso, onAcceso }) {
   );
 }
 
-/** Acciones de administración sobre un usuario: rol y estado de la cuenta. */
-function Gestion({ usuario, onUsuario }) {
+/**
+ * Enlace para que la persona elija una contraseña nueva (si se la olvidó o nunca tuvo una): se le manda
+ * por email o se copia para mandárselo por WhatsApp. Vence en 24 horas y sirve una sola vez.
+ */
+function EnlaceContrasena({ usuario, emailHabilitado }) {
+  const [busy, setBusy] = useState(null);
+  const [enlace, setEnlace] = useState(null);
+  const [copiado, setCopiado] = useState(false);
+  const [aviso, setAviso] = useState(null);
+  const [error, setError] = useState(null);
+  const campo = useRef(null);
+
+  const pedir = async (enviar) => {
+    setBusy(enviar ? 'email' : 'enlace');
+    setAviso(null);
+    setError(null);
+    setCopiado(false);
+    try {
+      const r = await api.panel.enlaceContrasena(usuario.id, { enviar });
+      if (enviar) {
+        setEnlace(null);
+        setAviso(`Le mandamos el enlace a ${r.email} (vence el ${formatDateTime(r.expira_en)}).`);
+      } else {
+        setEnlace(r);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(enlace.url);
+      setCopiado(true);
+    } catch {
+      // Sin permiso para el portapapeles: queda seleccionado para copiarlo con Ctrl+C.
+      campo.current?.focus();
+      campo.current?.select();
+      setError('No pudimos copiarlo solo: quedó seleccionado, copialo con Ctrl+C (o mantené apretado en el celular).');
+    }
+  };
+
+  return (
+    <div className="manage manage--below">
+      <h3>Contraseña</h3>
+      <p className="muted">
+        ¿No puede ingresar? Mandale un enlace para que elija una contraseña nueva: vence en 24 horas y sirve una sola vez. Si generás otro,
+        el anterior deja de funcionar.
+      </p>
+      {aviso ? <Alert tone="success">{aviso}</Alert> : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <div className="manage__row">
+        {emailHabilitado ? (
+          <button type="button" className="btn btn--outline btn--sm" disabled={Boolean(busy)} onClick={() => pedir(true)}>
+            {busy === 'email' ? <Spinner /> : <Icon name="mail" />} Enviar enlace por email
+          </button>
+        ) : null}
+        <button type="button" className="btn btn--outline btn--sm" disabled={Boolean(busy)} onClick={() => pedir(false)}>
+          {busy === 'enlace' ? <Spinner /> : <Icon name="link" />} {enlace ? 'Generar otro enlace' : 'Generar enlace'}
+        </button>
+      </div>
+      {!emailHabilitado ? (
+        <p className="muted">El envío por email no está configurado en el servidor: generá el enlace y mandáselo vos.</p>
+      ) : null}
+      {enlace ? (
+        <div className="reset-link">
+          <label className="field__label" htmlFor="enlace-contrasena">
+            Enlace para {usuario.nombre}
+          </label>
+          <div className="reset-link__row">
+            <input
+              id="enlace-contrasena"
+              ref={campo}
+              className="field__input field__input--sm"
+              value={enlace.url}
+              readOnly
+              onFocus={(e) => e.target.select()}
+            />
+            <button type="button" className="btn btn--primary btn--sm" onClick={copiar}>
+              <Icon name={copiado ? 'check' : 'clipboard'} /> {copiado ? 'Copiado' : 'Copiar'}
+            </button>
+          </div>
+          <p className="muted">
+            Mandáselo solo a esa persona, por WhatsApp o por email (vence el {formatDateTime(enlace.expira_en)}): quien tenga el enlace
+            puede cambiar la contraseña.
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Acciones de administración sobre un usuario: rol, estado de la cuenta y contraseña. */
+function Gestion({ usuario, onUsuario, emailHabilitado }) {
   const { user } = useAuth();
   const [rol, setRol] = useState(usuario.rol);
   const [busy, setBusy] = useState(false);
@@ -164,6 +258,8 @@ function Gestion({ usuario, onUsuario }) {
           )}
         </div>
       </div>
+
+      <EnlaceContrasena usuario={usuario} emailHabilitado={emailHabilitado} />
     </section>
   );
 }
@@ -297,7 +393,13 @@ export default function Alumno() {
         </dl>
       </section>
 
-      {isAdmin ? <Gestion usuario={alumno} onUsuario={(u) => state.setData((d) => ({ ...d, alumno: u }))} /> : null}
+      {isAdmin ? (
+        <Gestion
+          usuario={alumno}
+          emailHabilitado={state.data.email_habilitado}
+          onUsuario={(u) => state.setData((d) => ({ ...d, alumno: u }))}
+        />
+      ) : null}
 
       {cursos.length === 0 ? <Alert tone="info">Todavía no hay cursos publicados.</Alert> : null}
       {cursos.map((c) => (

@@ -5,6 +5,8 @@ import { RequireAuth } from './auth/RequireAuth.jsx';
 import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import Olvide from './pages/Olvide.jsx';
+import Restablecer from './pages/Restablecer.jsx';
 import Privacy from './pages/Privacy.jsx';
 import NotFound from './pages/NotFound.jsx';
 
@@ -46,6 +48,8 @@ export default function App() {
         <Route index element={<Landing />} />
         <Route path="ingresar" element={<Login />} />
         <Route path="registro" element={<Register />} />
+        <Route path="olvide" element={<Olvide />} />
+        <Route path="restablecer" element={<Restablecer />} />
         <Route path="privacidad" element={<Privacy />} />
         <Route path="cursos/:slug" element={<CursoPublico />} />
 

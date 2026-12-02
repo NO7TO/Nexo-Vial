@@ -10,6 +10,8 @@ import { createLocalStorage } from './services/storage/index.js';
 import { createBunnyService } from './services/bunny.service.js';
 import { createMercadoPagoService } from './services/mercadopago.service.js';
 import { createPaymentService } from './services/payment.service.js';
+import { createEmailService } from './services/email.service.js';
+import { createPasswordService } from './services/password.service.js';
 import { createPassport } from './auth/passport.js';
 import { authenticate } from './middleware/auth.js';
 import { createRateLimiters } from './middleware/rateLimit.js';
@@ -43,6 +45,8 @@ export function createApp(config, deps = {}) {
   const bunny = deps.bunny ?? createBunnyService(config);
   const mercadopago = deps.mercadopago ?? createMercadoPagoService(config);
   const payments = deps.payments ?? createPaymentService({ config, mercadopago, logger });
+  const mailer = deps.mailer ?? createEmailService(config, { logger });
+  const passwords = createPasswordService({ config, mailer, logger });
   const passport = deps.passport === undefined ? createPassport({ config, userService, logger }) : deps.passport;
   const limiters = createRateLimiters(config, { storeFactory: deps.rateLimitStoreFactory });
 
@@ -108,13 +112,13 @@ export function createApp(config, deps = {}) {
 
   // --- API con límite por IP y sesión ---
   app.use('/api', limiters.api, noStore, authenticate({ config, tokens, logger }));
-  app.use('/api/auth', createAuthRouter({ config, tokens, userService, passport, limiters, logger }));
+  app.use('/api/auth', createAuthRouter({ config, tokens, userService, passwords, mailer, passport, limiters, logger }));
   app.use('/api/cursos', createCursosRouter({ config, storage }));
   app.use('/api/modulos', createModulosRouter({ config, storage, tokens, bunny }));
-  app.use('/api/panel', createPanelRouter({ config, storage, bunny, logger }));
+  app.use('/api/panel', createPanelRouter({ config, storage, bunny, passwords, mailer, logger }));
   app.use('/api/pagos', createPaymentsRouter({ payments }));
   app.use('/api/access', createAccessRouter({ config }));
-  app.use('/api/account', createAccountRouter({ config, logger }));
+  app.use('/api/account', createAccountRouter({ config, tokens, passwords, limiters, logger }));
   app.use('/api', notFound);
 
   // Opcional: servir el build del frontend desde la misma app (despliegue en un único servicio).

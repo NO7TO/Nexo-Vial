@@ -11,7 +11,8 @@ export function authenticate({ config, tokens, logger }) {
     try {
       const payload = tokens.verifySession(token);
       const user = await User.findById(payload.sub);
-      if (user) {
+      // Sesión abierta antes de un cambio de contraseña: ya no vale.
+      if (user && (payload.v ?? 0) === (user.sesion_version ?? 0)) {
         await applyAdminBootstrap(user, config).catch((err) => logger?.warn('No se pudo aplicar ADMIN_EMAILS', { err }));
         req.user = user;
       } else {

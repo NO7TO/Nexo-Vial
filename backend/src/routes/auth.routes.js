@@ -4,6 +4,7 @@ import { validate } from '../middleware/validate.js';
 import { setSessionCookie, clearSessionCookie } from '../auth/cookies.js';
 import { accountStatus } from '../services/access.service.js';
 import { applyAdminBootstrap } from '../services/roles.service.js';
+import { HttpError } from '../utils/httpError.js';
 
 const email = z
   .string({ error: 'Ingresá tu email.' })
@@ -33,13 +34,23 @@ export const loginSchema = z.object({
   password: z.string({ error: 'Ingresá tu contraseña.' }).min(1, { error: 'Ingresá tu contraseña.' }).max(200),
 });
 
+export { password as passwordSchema };
+
+const olvideSchema = z.object({ email });
+const token = z.string({ error: 'Falta el enlace.' }).trim().min(1, { error: 'Falta el enlace.' }).max(100);
+const verificarSchema = z.object({ token });
+const restablecerSchema = z.object({ token, password });
+
+const ENLACE_INVALIDO = () =>
+  new HttpError(400, 'El enlace para restablecer la contraseña venció o ya se usó. Pedí uno nuevo.', { code: 'enlace_invalido' });
+
 // Mapea errores de Google a un código que el frontend traduce a un mensaje.
 function googleErrorCode(err) {
   if (err?.code === 'google_email_no_verificado') return 'google_email';
   return 'google';
 }
 
-export function createAuthRouter({ config, tokens, userService, passport, limiters, logger }) {
+export function createAuthRouter({ config, tokens, userService, passwords, mailer, passport, limiters, logger }) {
   const router = Router();
   const front = config.frontendUrl;
 
@@ -57,6 +68,35 @@ export function createAuthRouter({ config, tokens, userService, passport, limite
 
   router.post('/login', limiters.login, validate(loginSchema), async (req, res) => {
     const user = await userService.authenticateLocal(req.valid.body);
+    await sendSession(res, user);
+  });
+
+  // «¿Olvidaste tu contraseña?»: manda un enlace al email. Responde igual exista o no la cuenta.
+  router.post('/olvide', limiters.reset, validate(olvideSchema), async (req, res) => {
+    if (!mailer.enabled) {
+      throw new HttpError(503, 'Por ahora no podemos enviar emails. Escribinos y te ayudamos a recuperar tu cuenta.', {
+        code: 'email_no_configurado',
+      });
+    }
+    await passwords.pedirPorEmail(req.valid.body.email);
+    res.json({ ok: true, minutos: config.email.resetMinutes });
+  });
+
+  // ¿Sigue vigente el enlace? (para no hacer escribir la contraseña nueva en vano). Es POST para que
+  // el token nunca viaje en una URL.
+  router.post('/restablecer/verificar', limiters.reset, validate(verificarSchema), async (req, res) => {
+    const user = await passwords.usuarioDelToken(req.valid.body.token);
+    res.json(user ? { valido: true, email: user.email } : { valido: false });
+  });
+
+  // Contraseña nueva desde el enlace: la guarda, cierra las otras sesiones y abre una nueva.
+  router.post('/restablecer', limiters.reset, validate(restablecerSchema), async (req, res) => {
+    const user = await passwords.usuarioDelToken(req.valid.body.token);
+    if (!user) throw ENLACE_INVALIDO();
+    await passwords.cambiar(user, req.valid.body.password);
+    user.ultimo_login = new Date();
+    await user.save();
+    logger.info('Contraseña restablecida con un enlace', { userId: user.id });
     await sendSession(res, user);
   });
 

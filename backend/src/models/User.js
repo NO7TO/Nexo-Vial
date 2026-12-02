@@ -30,6 +30,14 @@ const userSchema = new mongoose.Schema(
     fecha_desactivacion: { type: Date, default: null },
 
     ultimo_login: { type: Date, default: null },
+    // Sube al cambiar la contraseña: invalida las sesiones abiertas (cada sesión lleva su versión).
+    sesion_version: { type: Number, default: 0 },
+    // Enlace para restablecer la contraseña: se guarda solo el hash del token (un solo uso, vence).
+    reset: {
+      hash: { type: String, select: false },
+      expira: { type: Date },
+      pedido_en: { type: Date },
+    },
     privacidad: {
       version: { type: String },
       aceptada_en: { type: Date },
@@ -42,6 +50,7 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ rol: 1, creado_en: -1 });
+userSchema.index({ 'reset.hash': 1 }, { sparse: true });
 
 userSchema.methods.toPublic = function toPublic() {
   return {

@@ -98,6 +98,12 @@ export default function Login() {
             error={errors.password}
             required
           />
+          <p className="auth__forgot">
+            {/* El email ya escrito pasa en el estado del historial (no en la URL). */}
+            <Link to="/olvide" state={form.email.trim() ? { email: form.email.trim() } : undefined}>
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </p>
           <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={sending}>
             {sending ? <Spinner /> : null}
             {sending ? 'Ingresando…' : 'Ingresar'}

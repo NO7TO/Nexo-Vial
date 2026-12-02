@@ -21,7 +21,8 @@
     "media:add": "node src/scripts/add-video.js",
     "media:check": "node src/scripts/check-media.js",
     "media:samples": "node src/scripts/generate-samples.js",
-    "user:role": "node src/scripts/set-role.js"
+    "user:role": "node src/scripts/set-role.js",
+    "user:password": "node src/scripts/set-password.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",
@@ -35,6 +36,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.2",
     "node-cron": "^4.6.0",
+    "nodemailer": "^7.0.13",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "rate-limit-redis": "^6.0.1",

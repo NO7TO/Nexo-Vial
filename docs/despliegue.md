@@ -32,6 +32,7 @@ Variables de entorno (no definas `PORT`: la asigna Hostinger):
 | `BUNNY_LIBRARY_ID`, `BUNNY_API_KEY`, `BUNNY_TOKEN_KEY`, `BUNNY_CDN_HOSTNAME`, `BUNNY_WEBHOOK_SECRET` | ver [videos.md](videos.md) |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | ver [pagos.md](pagos.md) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | ver [google-oauth.md](google-oauth.md) |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` | ver [Email](#email-contraseñas-olvidadas) más abajo |
 
 Las variables `VITE_*` se leen al compilar: si las cambiás, volvé a desplegar.
 
@@ -47,10 +48,39 @@ Las variables `VITE_*` se leen al compilar: si las cambiás, volvé a desplegar.
 
 1. Verificá `https://tu-dominio/api/health` → `{"status":"ok","db":"conectada"}`.
 2. Ingresá con el email de `ADMIN_EMAILS` (o creá la cuenta con ese email): entrás como administrador y aparece **Panel** en el menú.
-3. **Panel → Resumen**: Bunny Stream y Mercado Pago tienen que figurar como configurados.
+3. **Panel → Resumen**: Bunny Stream, Mercado Pago y Email tienen que figurar como configurados.
 4. **Panel → Cursos**: nombre, descripción, precio, moneda y días de acceso de cada curso (y los cursos nuevos).
 5. **Panel → Módulos**: elegí el curso, subí el video de cada módulo, revisá las preguntas y publicalos.
 6. Hacé una compra de prueba ([pagos.md](pagos.md#3-probar-antes-de-vender)).
+
+### Email (contraseñas olvidadas)
+
+El sitio manda un solo tipo de email: el enlace para elegir una contraseña nueva («¿Olvidaste tu contraseña?» en la página de ingreso, o **Enviar enlace por email** desde el panel). Se envía con un correo de `nexovial.site` en Hostinger:
+
+1. En hPanel → **Emails** → `nexovial.site`, creá una cuenta solo para el sitio, por ejemplo `no-responder@nexovial.site`, con una contraseña larga. (Puede ser una cuenta que ya tengas, pero si después le cambiás la contraseña, el sitio deja de mandar emails hasta que actualices `SMTP_PASS`.)
+2. En la aplicación Node.js, agregá estas variables y volvé a desplegar:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `SMTP_HOST` | `smtp.hostinger.com` |
+   | `SMTP_PORT` | `465` |
+   | `SMTP_USER` | `no-responder@nexovial.site` (la dirección completa) |
+   | `SMTP_PASS` | la contraseña de ese correo (escribila solo ahí: nunca en el repositorio ni en un chat) |
+   | `EMAIL_FROM` | opcional: `Nexo Vial <no-responder@nexovial.site>` (es el valor por defecto) |
+
+   Los datos exactos del servidor están en hPanel → **Emails** → la cuenta → **Configurar en dispositivos** (o *Detalles de configuración*).
+3. **Panel → Resumen** → *Email (contraseñas olvidadas)* tiene que decir **Configurado**. Probalo con tu email desde **Ingresar → ¿Olvidaste tu contraseña?**.
+4. Si el email llega a spam, revisá en hPanel → **Emails** que el dominio tenga los registros SPF, DKIM y DMARC (Hostinger los ofrece con un botón cuando faltan).
+
+Cómo funcionan los enlaces: vencen (1 hora los pedidos desde el sitio, `RESET_MINUTOS`; 24 horas los del panel), sirven una sola vez y pedir uno nuevo anula el anterior. En la base se guarda solo un hash, y el enlace lleva el código después de `#`, así que no queda en los registros del hosting. Al elegir la contraseña nueva se cierran las sesiones abiertas en los otros dispositivos.
+
+Sin el email configurado todo lo demás funciona: la página «¿Olvidaste tu contraseña?» pide escribirle al contacto del sitio, y un administrador genera el enlace desde el panel y se lo manda a la persona.
+
+### Si alguien no puede ingresar
+
+- **La persona**: **Ingresar → ¿Olvidaste tu contraseña?** (necesita el email configurado).
+- **Un administrador**: **Panel → Usuarios** (o **Alumnos**) → la persona → *Gestión* → **Contraseña**: **Enviar enlace por email**, o **Generar enlace** y mandárselo por WhatsApp con el botón **Copiar**. Sirve también para cuentas creadas con Google que quieran entrar con contraseña.
+- **Si el administrador no puede entrar**: si su email está en `ADMIN_EMAILS` y es una cuenta de Google, **Continuar con Google** lo deja entrar sin contraseña. Si no, desde una computadora con el repositorio y la `MONGODB_URI` de producción: `npm run user:password --prefix backend -- persona@mail.com` (pide la contraseña nueva sin mostrarla y cierra las sesiones abiertas).
 
 ### Si la base ya tenía datos de la versión de un solo curso
 
@@ -102,6 +132,11 @@ Mismas variables que en Hostinger, con `NODE_VERSION=24`. `FRONTEND_URL` se pued
 | `ENABLE_CRON`, `CRON_EXPIRE_SCHEDULE`, `CRON_TZ` | Tarea nocturna de vencimientos | `true`, `0 3 * * *`, Montevideo |
 | `PURGE_AFTER_DAYS` | Elimina las cuentas de alumnos con todos sus accesos vencidos (y sin ingresar) hace más de N días (0 = nunca) | `0` |
 | `BCRYPT_ROUNDS` | Costo del hash de contraseñas | `12` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Correo que manda los enlaces para restablecer la contraseña | — / `465` / — / — |
+| `SMTP_SECURE` | SSL directo (`true`) o STARTTLS (`false`) | `true` con el puerto 465 |
+| `EMAIL_FROM` | Remitente de los emails | `Nexo Vial <SMTP_USER>` |
+| `RESET_MINUTOS` | Minutos que dura el enlace de «¿Olvidaste tu contraseña?» (los del panel, 24 horas) | `60` |
+| `EMAIL_LOG` | Solo desarrollo: sin SMTP, muestra los emails en el log en vez de mandarlos (en producción se ignora) | `false` |
 | `REDIS_URL` | Rate limit compartido entre varias instancias | — |
 
 La lista completa con comentarios está en `backend/.env.example`.

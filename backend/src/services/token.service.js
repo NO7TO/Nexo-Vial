@@ -16,7 +16,8 @@ export function createTokenService(config) {
 
   return {
     signSession(user) {
-      return jwt.sign({ typ: 'session' }, sessionKey, {
+      // `v`: versión de la sesión del usuario; al cambiar la contraseña sube y las sesiones viejas dejan de valer.
+      return jwt.sign({ typ: 'session', v: user.sesion_version ?? 0 }, sessionKey, {
         algorithm: 'HS256',
         subject: String(user._id ?? user.id),
         issuer: ISSUER,

@@ -3,11 +3,18 @@ import { z } from 'zod';
 import { Acceso, User, Progreso, Pago } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { clearSessionCookie } from '../auth/cookies.js';
+import { clearSessionCookie, setSessionCookie } from '../auth/cookies.js';
 import { accountStatus } from '../services/access.service.js';
+import { HttpError } from '../utils/httpError.js';
+import { passwordSchema } from './auth.routes.js';
 
 const updateSchema = z.object({
   nombre: z.string().trim().min(2, { error: 'Ingresá tu nombre (mínimo 2 caracteres).' }).max(80),
+});
+
+const contrasenaSchema = z.object({
+  actual: z.string().max(200).optional(),
+  nueva: passwordSchema,
 });
 
 const deleteSchema = z.object({
@@ -15,7 +22,7 @@ const deleteSchema = z.object({
 });
 
 /** Derechos RGPD del usuario: acceso/portabilidad (export), rectificación (nombre) y supresión. */
-export function createAccountRouter({ config, logger }) {
+export function createAccountRouter({ config, tokens, passwords, limiters, logger }) {
   const router = Router();
   router.use(requireAuth);
 
@@ -62,6 +69,23 @@ export function createAccountRouter({ config, logger }) {
         acceso_hasta: p.acceso_hasta,
       })),
     });
+  });
+
+  // Cambiar la contraseña (o crear una, si la cuenta es solo de Google). Cierra las sesiones de los
+  // otros dispositivos y renueva la de este.
+  router.post('/contrasena', limiters.login, validate(contrasenaSchema), async (req, res) => {
+    const { actual, nueva } = req.valid.body;
+    const tieneContrasena = req.user.proveedores.includes('local');
+    if (tieneContrasena && !(actual && (await passwords.verificar(req.user, actual)))) {
+      throw new HttpError(400, 'La contraseña actual no es correcta.', {
+        code: 'contrasena_incorrecta',
+        details: { actual: ['La contraseña actual no es correcta.'] },
+      });
+    }
+    const user = await passwords.cambiar(req.user, nueva);
+    setSessionCookie(res, tokens.signSession(user), config);
+    logger.info(tieneContrasena ? 'Contraseña cambiada' : 'Contraseña creada (cuenta de Google)', { userId: user.id });
+    res.json({ user: user.toPublic(), cuenta: accountStatus(user) });
   });
 
   router.patch('/', validate(updateSchema), async (req, res) => {

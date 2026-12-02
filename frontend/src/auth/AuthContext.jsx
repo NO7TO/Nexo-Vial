@@ -68,6 +68,11 @@ export function AuthProvider({ children }) {
         clearCatalogoCache();
         applySession(null, 'logout');
       },
+      /** Sesión que la API abrió por otro camino (al elegir una contraseña nueva con un enlace). */
+      iniciarSesion(data) {
+        clearCatalogoCache();
+        applySession(data);
+      },
       setUser,
       clearSession(fin = 'expirada') {
         clearCatalogoCache();

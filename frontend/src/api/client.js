@@ -84,6 +84,11 @@ export const api = {
   login: (data) => post('/auth/login', data),
   logout: () => post('/auth/logout'),
 
+  // Contraseña olvidada. El token del enlace viaja siempre en el cuerpo del pedido, nunca en una URL.
+  olvide: (email) => post('/auth/olvide', { email }),
+  verificarEnlace: (token, opts) => post('/auth/restablecer/verificar', { token }, opts),
+  restablecer: (data) => post('/auth/restablecer', data),
+
   // Cursos
   cursos: (opts) => get('/cursos', opts),
   cursoPublico: (slug, opts) => get(`/cursos/${enc(slug)}`, opts),
@@ -103,6 +108,7 @@ export const api = {
 
   // Cuenta
   updateAccount: (data) => patch('/account', data),
+  cambiarContrasena: (data) => post('/account/contrasena', data),
   deleteAccount: () => del('/account', { confirmacion: 'ELIMINAR' }),
   exportAccount: () => get('/account/export'),
 
@@ -134,6 +140,8 @@ export const api = {
     alumno: (id, opts) => get(`/panel/alumnos/${enc(id)}`, opts),
     usuarios: (params, opts) => get(`/panel/usuarios${qs(params)}`, opts),
     actualizarUsuario: (id, data) => patch(`/panel/usuarios/${enc(id)}`, data),
+    // Enlace para que la persona elija una contraseña nueva: { enviar: true } se lo manda por email.
+    enlaceContrasena: (id, data) => post(`/panel/usuarios/${enc(id)}/restablecer`, data),
     pagos: (opts) => get('/panel/pagos', opts),
   },
 };

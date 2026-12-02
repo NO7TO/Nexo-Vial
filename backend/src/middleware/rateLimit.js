@@ -29,6 +29,8 @@ export function createRateLimiters(config, { storeFactory } = {}) {
     login: make('login', { limit: config.rateLimit.authMax, skipSuccessfulRequests: true }),
     // Registro: cuentan todos los intentos (evita altas masivas).
     register: make('register', { limit: config.rateLimit.authMax }),
+    // «¿Olvidaste tu contraseña?» y enlaces de restablecimiento (evita usar el sitio para mandar emails en masa).
+    reset: make('reset', { limit: config.rateLimit.authMax }),
     // El reproductor hace muchos pedidos parciales (Range) por cada video.
     media: make('media', { limit: config.rateLimit.streamMax }),
   };

@@ -24,7 +24,7 @@ Sitio de **Nexo Vial** y plataforma de **cursos online** (el primero: **«Capaci
 | Roles | **Alumno** (cursa), **instructor** (módulos, preguntas, videos y avance de alumnos) y **administrador** (además cursos, usuarios, pagos y accesos) |
 | Videos | [Bunny Stream](docs/videos.md): subida directa desde el panel (reanudable), reproductor con enlaces firmados que vencen y webhook de codificación |
 | Pagos | [Mercado Pago Checkout Pro](docs/pagos.md): pago único por curso que habilita ese curso por los días que tenga configurados (por defecto 90), con confirmación por webhook y al volver al sitio. Los reembolsos quitan el acceso |
-| Cuentas | Email y contraseña o Google (Passport + PKCE), sesión en cookie httpOnly, exportar y eliminar datos (RGPD) |
+| Cuentas | Email y contraseña o Google (Passport + PKCE), sesión en cookie httpOnly, contraseña olvidada (enlace por email o generado desde el panel), exportar y eliminar datos (RGPD) |
 | Tareas automáticas | El acceso a cada curso vence solo en su fecha; cada noche se informa cuántos vencieron (y opcionalmente se eliminan las cuentas inactivas tras `PURGE_AFTER_DAYS`) |
 | Tests | 159 de backend (Vitest + Supertest + MongoDB) y 36 de frontend (Testing Library) |
 
@@ -79,6 +79,7 @@ Sin claves de Bunny ni de Mercado Pago el sitio funciona igual: se usan los vide
 | `npm run seed` | Primer curso con módulos de ejemplo (videos locales) + usuarios de prueba (no usar en producción) |
 | `npm run curso:importar` | Crea los módulos de `backend/src/content/curso.js` que falten (en borrador, en el primer curso; con `-- --curso <dirección>`, en otro). Con `-- --actualizar` también actualiza títulos y preguntas de los existentes, sin tocar videos ni avance |
 | `npm run user:role --prefix backend -- persona@mail.com admin` | Cambia el rol de un usuario (`alumno`, `instructor`, `admin`) |
+| `npm run user:password --prefix backend -- persona@mail.com` | Pone una contraseña nueva (la pide sin mostrarla) y cierra las sesiones abiertas. Para emergencias: lo normal es «¿Olvidaste tu contraseña?» o el enlace del panel |
 | `npm run access:extend --prefix backend -- persona@mail.com 90 --curso <dirección>` | Suma días de acceso a un curso (también se hace desde el panel, en la ficha del alumno) |
 | `npm run job:expire --prefix backend` | Ejecuta una vez la tarea de vencimientos |
 | `npm run media:samples --prefix backend` | Regenera los videos de ejemplo (requiere ffmpeg) |
@@ -121,4 +122,5 @@ nexovial/
 - [ ] Revisar las preguntas de cada módulo en el panel y publicar los módulos.
 - [ ] Cargar las credenciales de producción de Mercado Pago y definir el precio y los días de cada curso en **Panel → Cursos** ([docs/pagos.md](docs/pagos.md)).
 - [ ] Poner tu email en `ADMIN_EMAILS` para entrar como administrador.
+- [ ] Configurar el correo que manda los enlaces de «¿Olvidaste tu contraseña?» ([docs/despliegue.md](docs/despliegue.md#email-contraseñas-olvidadas)).
 - [ ] Revisar la política de privacidad con un profesional ([docs/rgpd.md](docs/rgpd.md)).
