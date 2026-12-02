@@ -48,6 +48,8 @@ const videoSchema = new mongoose.Schema(
 
 const moduloSchema = new mongoose.Schema(
   {
+    // Curso al que pertenece (cada módulo es de un solo curso).
+    curso: { type: mongoose.Schema.Types.ObjectId, ref: 'Curso', default: null },
     // Solo para los módulos que vienen de src/content/curso.js o media/catalog.json (sincronización por slug).
     slug: { type: String, lowercase: true, trim: true, match: /^[a-z0-9-]+$/ },
     orden: { type: Number, required: true, min: 1 },
@@ -70,6 +72,7 @@ const moduloSchema = new mongoose.Schema(
 // sparse: los módulos creados desde el panel no tienen slug.
 moduloSchema.index({ slug: 1 }, { unique: true, sparse: true });
 moduloSchema.index({ publicado: 1, orden: 1 });
+moduloSchema.index({ curso: 1, orden: 1 });
 moduloSchema.index({ 'video.bunny_id': 1 });
 
 /** ¿El video del módulo se puede reproducir? */

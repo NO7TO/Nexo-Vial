@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useCurso } from '../hooks/useCurso.js';
+import { useCatalogo } from '../hooks/useCatalogo.js';
 import { AccessCard } from '../components/AccessCard.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { Icon } from '../components/Icon.jsx';
@@ -64,24 +64,23 @@ function ModuleRow({ m, actual }) {
   );
 }
 
-export default function Curso() {
-  const { user, setAcceso } = useAuth();
-  const publico = useCurso();
+function CursoView({ slug }) {
+  const { user, isStaff } = useAuth();
+  const catalogo = useCatalogo();
   const [params] = useSearchParams();
   const [state, setState] = useState({ status: 'loading', data: null, error: null });
 
   const load = useCallback(
     async (signal) => {
       try {
-        const data = await api.estadoCurso({ signal });
+        const data = await api.estadoCurso(slug, { signal });
         setState({ status: 'ready', data, error: null });
-        setAcceso(data.acceso);
       } catch (error) {
         if (error.name === 'AbortError') return;
         setState({ status: 'error', data: null, error });
       }
     },
-    [setAcceso],
+    [slug],
   );
 
   useEffect(() => {
@@ -92,34 +91,49 @@ export default function Curso() {
 
   if (state.status === 'loading') return <PageLoader label="Cargando tu curso…" fullHeight />;
   if (state.status === 'error') {
+    const noExiste = state.error.status === 404;
     return (
       <div className="app-page">
         <div className="container narrow">
           <Alert
-            tone="danger"
-            title="No pudimos cargar el curso"
+            tone={noExiste ? 'info' : 'danger'}
+            title={noExiste ? 'No encontramos ese curso' : 'No pudimos cargar el curso'}
             action={
-              <button className="btn btn--sm btn--outline" onClick={() => load()}>
-                Reintentar
-              </button>
+              noExiste ? (
+                <Link className="btn btn--sm btn--outline" to="/app">
+                  Ir a mis cursos
+                </Link>
+              ) : (
+                <button className="btn btn--sm btn--outline" onClick={() => load()}>
+                  Reintentar
+                </button>
+              )
             }
           >
-            {state.error.message}
+            {noExiste ? 'Puede que el enlace esté incompleto o que el curso ya no esté disponible.' : state.error.message}
           </Alert>
         </div>
       </div>
     );
   }
 
-  const { acceso, resumen, modulos } = state.data;
-  const curso = publico.data?.curso;
+  const { curso, acceso, resumen, modulos } = state.data;
   const actual = modulos.find((m) => m.id === resumen.modulo_actual);
+  // Con varios cursos, se puede volver a la lista.
+  const variosCursos = isStaff || (catalogo.data?.cursos?.length ?? 0) > 1;
 
   return (
     <>
-      <title>Mi curso · Nexo Vial</title>
+      <title>{`${curso.titulo} · Nexo Vial`}</title>
       <div className="app-page">
         <div className="container">
+          {variosCursos ? (
+            <nav className="module-crumbs" aria-label="Ubicación">
+              <Link to="/app">
+                <Icon name="arrowLeft" size={18} /> Mis cursos
+              </Link>
+            </nav>
+          ) : null}
           {params.get('bienvenida') ? (
             <Alert tone="success" title={`¡Bienvenido/a, ${firstName(user?.nombre)}!`} className="mb">
               Tu cuenta está lista.{' '}
@@ -129,8 +143,9 @@ export default function Curso() {
 
           <header className="course-head">
             <div className="course-head__text">
-              <p className="kicker">Mi curso</p>
-              <h1>{curso?.titulo ?? 'Capacitación a instructores de escuelas de conducir'}</h1>
+              <p className="kicker">{curso.publicado ? 'Mi curso' : 'Curso en borrador (los alumnos todavía no lo ven)'}</p>
+              <h1>{curso.titulo}</h1>
+              {curso.descripcion ? <p className="course-head__sub">{curso.descripcion}</p> : null}
               <p className="course-head__sub">
                 Los módulos se habilitan en orden: al terminar el video respondés la evaluación y, si la aprobás, se desbloquea el
                 siguiente.
@@ -167,7 +182,10 @@ export default function Curso() {
               <Icon name="award" size={40} />
               <div>
                 <h2 id="done-title">¡Completaste el curso!</h2>
-                <p>Aprobaste los {resumen.total} módulos. Podés volver a ver cualquiera cuando quieras mientras tu acceso esté vigente.</p>
+                <p>
+                  Aprobaste los {resumen.total} módulos de «{curso.titulo}». Podés volver a ver cualquiera cuando quieras
+                  {acceso.motivo === 'acceso_activo' ? ' mientras tu acceso esté vigente' : ''}.
+                </p>
               </div>
             </section>
           ) : null}
@@ -187,4 +205,10 @@ export default function Curso() {
       </div>
     </>
   );
+}
+
+/** /app/cursos/:slug: el curso para la persona (acceso, avance y módulos). */
+export default function Curso() {
+  const { slug } = useParams();
+  return <CursoView key={slug} slug={slug} />;
 }

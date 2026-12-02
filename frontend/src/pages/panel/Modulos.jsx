@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useAuth } from '../../auth/AuthContext.jsx';
 import { api } from '../../api/client.js';
 import { useApi } from '../../hooks/useApi.js';
 import { Alert } from '../../components/Alert.jsx';
@@ -7,11 +8,11 @@ import { FormField } from '../../components/FormField.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { Spinner } from '../../components/PageLoader.jsx';
 import { formatDuration } from '../../lib/format.js';
-import { clearCursoCache } from '../../hooks/useCurso.js';
+import { clearCatalogoCache } from '../../hooks/useCatalogo.js';
 import { fieldErrors } from '../../lib/errors.js';
-import { ConfirmButton, LoadState, PanelHead, VIDEO_ESTADO } from './shared.jsx';
+import { ConfirmButton, CursoSelect, LoadState, PanelHead, VIDEO_ESTADO } from './shared.jsx';
 
-function NuevoModulo({ onCancel }) {
+function NuevoModulo({ curso, onCancel }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({ titulo: '', seccion: '' });
   const [errors, setErrors] = useState({});
@@ -27,7 +28,7 @@ function NuevoModulo({ onCancel }) {
     setSending(true);
     setError(null);
     try {
-      const { modulo } = await api.panel.crearModulo({ titulo: form.titulo, seccion: form.seccion });
+      const { modulo } = await api.panel.crearModulo({ curso: curso.id, titulo: form.titulo, seccion: form.seccion });
       navigate(`/panel/modulos/${modulo.id}`);
     } catch (err) {
       setErrors(fieldErrors(err));
@@ -39,7 +40,7 @@ function NuevoModulo({ onCancel }) {
   return (
     <form className="panel new-module" onSubmit={submit} noValidate>
       <h2>Nuevo módulo</h2>
-      <p className="muted">Se crea sin publicar al final del curso. Después le subís el video y le cargás las preguntas.</p>
+      <p className="muted">Se crea sin publicar al final de «{curso.titulo}». Después le subís el video y le cargás las preguntas.</p>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="form-grid">
         <FormField
@@ -75,7 +76,11 @@ function NuevoModulo({ onCancel }) {
 }
 
 export default function Modulos() {
-  const state = useApi((signal) => api.panel.modulos({ signal }), []);
+  const { isAdmin } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const cursoId = params.get('curso') ?? undefined;
+  const state = useApi((signal) => api.panel.modulos({ curso: cursoId }, { signal }), [cursoId]);
+  const curso = state.data?.curso ?? null;
   const [creando, setCreando] = useState(false);
   const [moviendo, setMoviendo] = useState(false);
   const [publicando, setPublicando] = useState(false);
@@ -90,8 +95,8 @@ export default function Modulos() {
     setError(null);
     setAviso(null);
     try {
-      const { publicados } = await api.panel.publicarListos();
-      clearCursoCache();
+      const { publicados } = await api.panel.publicarListos(curso.id);
+      clearCatalogoCache();
       setAviso(publicados === 1 ? 'Se publicó 1 módulo.' : `Se publicaron ${publicados} módulos.`);
       state.reload();
     } catch (err) {
@@ -112,7 +117,11 @@ export default function Modulos() {
     // Se muestra el cambio al instante y se confirma con la API.
     state.setData((d) => ({ ...d, modulos: nueva.map((m, i) => ({ ...m, orden: i + 1 })) }));
     try {
-      const { modulos } = await api.panel.ordenarModulos(nueva.map((m) => m.id));
+      const { modulos } = await api.panel.ordenarModulos(
+        curso.id,
+        nueva.map((m) => m.id),
+      );
+      clearCatalogoCache();
       const aprobados = new Map(lista.map((m) => [m.id, m.aprobados]));
       state.setData((d) => ({ ...d, modulos: modulos.map((m) => ({ ...m, aprobados: aprobados.get(m.id) ?? 0 })) }));
     } catch (err) {
@@ -127,11 +136,11 @@ export default function Modulos() {
     <>
       <PanelHead
         kicker="Panel"
-        title="Módulos del curso"
+        title="Módulos"
         actions={
           <>
-            {state.data?.bunny_habilitado ? (
-              <Link className="btn btn--outline" to="/panel/modulos/asignar-videos">
+            {state.data?.bunny_habilitado && curso ? (
+              <Link className="btn btn--outline" to={`/panel/modulos/asignar-videos?curso=${curso.id}`}>
                 <Icon name="film" /> Asignar videos de Bunny
               </Link>
             ) : null}
@@ -147,7 +156,7 @@ export default function Modulos() {
                 {publicando ? <Spinner /> : <Icon name="checkCircle" />} Publicar listos ({listos})
               </ConfirmButton>
             ) : null}
-            {!creando ? (
+            {!creando && curso ? (
               <button type="button" className="btn btn--primary" onClick={() => setCreando(true)}>
                 <Icon name="plus" /> Nuevo módulo
               </button>
@@ -156,12 +165,32 @@ export default function Modulos() {
         }
       >
         <p>
-          Los alumnos ven los módulos publicados en este orden y avanzan de a uno: para pasar al siguiente tienen que ver el video y aprobar
-          la evaluación.
+          Cada curso tiene sus módulos. Los alumnos ven los publicados en este orden y avanzan de a uno: para pasar al siguiente tienen que
+          ver el video y aprobar la evaluación.
         </p>
       </PanelHead>
 
-      {creando ? <NuevoModulo onCancel={() => setCreando(false)} /> : null}
+      {state.data?.cursos?.length ? (
+        <div className="toolbar">
+          <CursoSelect
+            cursos={state.data.cursos}
+            value={curso?.id}
+            onChange={(id) => {
+              setCreando(false);
+              setAviso(null);
+              setError(null);
+              setParams({ curso: id });
+            }}
+          />
+          {isAdmin && curso ? (
+            <Link className="btn btn--sm btn--ghost" to={`/panel/cursos/${curso.id}`}>
+              <Icon name="edit" /> Nombre, precio y publicación del curso
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
+      {creando && curso ? <NuevoModulo curso={curso} onCancel={() => setCreando(false)} /> : null}
       {error ? (
         <Alert tone="danger" title={error.titulo} className="mb">
           {error.mensaje}
@@ -174,9 +203,24 @@ export default function Modulos() {
       ) : null}
 
       {loading ??
-        (state.data.modulos.length === 0 ? (
-          <Alert tone="info" title="Todavía no hay módulos">
-            Creá el primero con «Nuevo módulo».
+        (!curso ? (
+          <Alert
+            tone="info"
+            title="Todavía no hay cursos"
+            action={
+              isAdmin ? (
+                <Link className="btn btn--sm btn--primary" to="/panel/cursos">
+                  Crear un curso
+                </Link>
+              ) : null
+            }
+          >
+            {isAdmin ? 'Los módulos pertenecen a un curso: creá el primero.' : 'Pedile a un administrador que cree el primer curso.'}
+          </Alert>
+        ) : state.data.modulos.length === 0 ? (
+          <Alert tone="info" title={`«${curso.titulo}» todavía no tiene módulos`}>
+            Creá el primero con «Nuevo módulo»
+            {state.data.bunny_habilitado ? ' o traelos de Bunny con «Asignar videos de Bunny»' : ''}.
           </Alert>
         ) : (
           <>

@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 export const PAGO_ESTADOS = Object.freeze(['pendiente', 'en_proceso', 'aprobado', 'rechazado', 'cancelado', 'reembolsado']);
 
 /**
- * Compra del curso. Se crea al iniciar el checkout (pendiente) y se actualiza con lo que
+ * Compra de un curso. Se crea al iniciar el checkout (pendiente) y se actualiza con lo que
  * informa Mercado Pago (webhook o confirmación al volver al sitio).
  */
 const pagoSchema = new mongoose.Schema(
@@ -11,6 +11,7 @@ const pagoSchema = new mongoose.Schema(
     // null si la persona eliminó su cuenta: el registro del cobro se conserva sin datos personales.
     usuario: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     email: { type: String, default: null, lowercase: true, trim: true },
+    curso: { type: mongoose.Schema.Types.ObjectId, ref: 'Curso', default: null },
     proveedor: { type: String, enum: ['mercadopago'], default: 'mercadopago' },
     estado: { type: String, enum: PAGO_ESTADOS, default: 'pendiente' },
     estado_detalle: { type: String, default: '' },

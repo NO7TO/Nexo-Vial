@@ -14,14 +14,16 @@ import '../styles/app.css';
 const SIN_ACCESO = new Set(['sin_compra', 'acceso_expirado', 'usuario_inactivo']);
 
 function ErrorModulo({ error, onRetry }) {
+  // La API indica a qué curso pertenece el módulo (para comprarlo o ver el avance).
+  const alCurso = error.datos?.curso ? `/app/cursos/${error.datos.curso}` : '/app';
   if (error.code === 'modulo_bloqueado') {
     return (
       <Alert
         tone="info"
         title="Este módulo todavía está bloqueado"
         action={
-          <Link className="btn btn--sm btn--outline" to="/app">
-            Ir a mi curso
+          <Link className="btn btn--sm btn--outline" to={alCurso}>
+            Ir al curso
           </Link>
         }
       >
@@ -35,7 +37,7 @@ function ErrorModulo({ error, onRetry }) {
         tone="warning"
         title="No tenés acceso a este módulo"
         action={
-          <Link className="btn btn--sm btn--primary" to="/app">
+          <Link className="btn btn--sm btn--primary" to={alCurso}>
             Ver opciones
           </Link>
         }
@@ -51,7 +53,7 @@ function ErrorModulo({ error, onRetry }) {
         title="No encontramos este módulo"
         action={
           <Link className="btn btn--sm btn--outline" to="/app">
-            Ir a mi curso
+            Ir a mis cursos
           </Link>
         }
       >
@@ -169,7 +171,8 @@ function ModuloView({ id }) {
     );
   }
 
-  const { anterior, siguiente, resumen } = state.data;
+  const { curso, anterior, siguiente, resumen } = state.data;
+  const alCurso = `/app/cursos/${curso.slug}`;
   const aprobado = modulo.estado === 'aprobado';
   const puedeEvaluar = watch.visto || isStaff;
   const sinPreguntas = !modulo.preguntas.length;
@@ -180,8 +183,8 @@ function ModuloView({ id }) {
       <div className="app-page module-page">
         <div className="container">
           <nav className="module-crumbs" aria-label="Ubicación">
-            <Link to="/app">
-              <Icon name="arrowLeft" size={18} /> Mi curso
+            <Link to={alCurso}>
+              <Icon name="arrowLeft" size={18} /> {curso.titulo}
             </Link>
             {!modulo.vista_previa ? (
               <span>
@@ -308,7 +311,7 @@ function ModuloView({ id }) {
                     Módulo {siguiente.orden} <Icon name="arrowRight" />
                   </Link>
                 ) : (
-                  <Link className="btn btn--primary" to="/app">
+                  <Link className="btn btn--primary" to={alCurso}>
                     {resumen.completo ? 'Ver mi curso' : 'Volver al curso'} <Icon name="arrowRight" />
                   </Link>
                 )}

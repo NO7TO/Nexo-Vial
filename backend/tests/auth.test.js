@@ -1,7 +1,17 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { User } from '../src/models/index.js';
-import { connectTestDb, disconnectTestDb, clearDb, makeApp, registerAndLogin, DEFAULT_USER, getCookie } from './helpers.js';
+import { Acceso, User } from '../src/models/index.js';
+import {
+  connectTestDb,
+  disconnectTestDb,
+  clearDb,
+  makeApp,
+  registerAndLogin,
+  DEFAULT_USER,
+  getCookie,
+  cursoDePrueba,
+  darAcceso,
+} from './helpers.js';
 
 beforeAll(connectTestDb);
 afterAll(disconnectTestDb);
@@ -10,7 +20,7 @@ beforeEach(clearDb);
 describe('registro con email y contraseña', () => {
   const { app } = makeApp();
 
-  it('crea el usuario como alumno, sin acceso al curso hasta que lo compre, y abre la sesión', async () => {
+  it('crea el usuario como alumno, sin acceso a ningún curso hasta que lo compre, y abre la sesión', async () => {
     const res = await request(app)
       .post('/api/auth/register')
       .send({ ...DEFAULT_USER, email: '  ANA@Example.com ' });
@@ -23,14 +33,14 @@ describe('registro con email y contraseña', () => {
       rol: 'alumno',
     });
     expect(res.body.user).not.toHaveProperty('password_hash');
-    expect(res.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'sin_compra', fecha_expiracion: null });
+    expect(res.body.cuenta).toEqual({ rol: 'alumno', activo: true, staff: false });
 
     const cookie = getCookie(res, 'nexovial_sesion');
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
 
     const user = await User.findOne({ email: 'ana@example.com' }).select('+password_hash');
-    expect(user.fecha_expiracion).toBeNull();
+    expect(await Acceso.countDocuments({ usuario: user._id })).toBe(0);
     expect(user.password_hash).toMatch(/^\$2[aby]\$/);
     expect(user.privacidad.aceptada_en).toBeInstanceOf(Date);
   });
@@ -39,7 +49,7 @@ describe('registro con email y contraseña', () => {
     const { app: appAdmin } = makeApp({ ADMIN_EMAILS: 'otra@example.com, Ana@Example.com' });
     const res = await request(appAdmin).post('/api/auth/register').send(DEFAULT_USER);
     expect(res.body.user.rol).toBe('admin');
-    expect(res.body.acceso).toMatchObject({ tiene_acceso: true, motivo: 'staff' });
+    expect(res.body.cuenta).toMatchObject({ rol: 'admin', staff: true });
   });
 
   it('ADMIN_EMAILS también se aplica a cuentas existentes al usar la sesión', async () => {
@@ -87,14 +97,14 @@ describe('login, sesión y logout', () => {
 
     const login = await agent.post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password });
     expect(login.status).toBe(200);
-    expect(login.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'sin_compra' });
+    expect(login.body.cuenta).toMatchObject({ rol: 'alumno', staff: false });
 
     const me = await agent.get('/api/auth/me');
     expect(me.body.user.email).toBe(DEFAULT_USER.email);
 
     const logout = await agent.post('/api/auth/logout');
     expect(logout.status).toBe(204);
-    expect((await agent.get('/api/auth/me')).body).toEqual({ user: null, acceso: null });
+    expect((await agent.get('/api/auth/me')).body).toEqual({ user: null, cuenta: null });
   });
 
   it('contraseña incorrecta y email inexistente devuelven el mismo error', async () => {
@@ -113,12 +123,16 @@ describe('login, sesión y logout', () => {
     expect(res.body.error.code).toBe('usar_google');
   });
 
-  it('un usuario vencido puede ingresar, pero sin acceso al curso', async () => {
-    await request(app).post('/api/auth/register').send(DEFAULT_USER);
-    await User.updateOne({ email: DEFAULT_USER.email }, { $set: { fecha_expiracion: new Date(Date.now() - 1000), activo: false } });
-    const res = await request(app).post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password });
+  it('con el acceso a un curso vencido puede ingresar, pero sin acceso a ese curso', async () => {
+    const { user } = await registerAndLogin(app);
+    await darAcceso(user, { dias: -1 });
+    const agent = request.agent(app);
+    const res = await agent.post('/api/auth/login').send({ email: DEFAULT_USER.email, password: DEFAULT_USER.password });
     expect(res.status).toBe(200);
-    expect(res.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'acceso_expirado' });
+    expect(res.body.cuenta).toMatchObject({ activo: true });
+    const curso = await cursoDePrueba();
+    const acceso = (await agent.get('/api/access')).body.cursos.find((c) => c.curso.slug === curso.slug);
+    expect(acceso).toMatchObject({ tiene_acceso: false, motivo: 'acceso_expirado' });
   });
 
   it('una cookie de sesión inválida se ignora y se borra', async () => {

@@ -3,7 +3,7 @@
 // (Render Cron Job, Heroku Scheduler, cron de Linux, Programador de tareas de Windows...)
 import { loadDotEnv, loadConfig } from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
-import { deactivateExpiredUsers } from './expireUsers.js';
+import { processExpiredAccess } from './expireUsers.js';
 import { createLogger } from '../utils/logger.js';
 
 loadDotEnv();
@@ -12,8 +12,8 @@ const logger = createLogger({ level: config.logLevel, json: config.isProduction 
 
 try {
   await connectDB(config.mongodbUri, logger);
-  const resultado = await deactivateExpiredUsers({ purgeAfterDays: config.cron.purgeAfterDays });
-  logger.info('Usuarios expirados procesados', resultado);
+  const resultado = await processExpiredAccess({ purgeAfterDays: config.cron.purgeAfterDays });
+  logger.info('Accesos vencidos procesados', resultado);
   await disconnectDB();
   process.exit(0);
 } catch (err) {

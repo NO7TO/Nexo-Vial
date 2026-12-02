@@ -7,7 +7,7 @@ import { contactHref, helpHref } from '../config/site.js';
 import { formatDate, formatMoney, pluralDias } from '../lib/format.js';
 
 function BuyButton({ label, curso, renovar = false }) {
-  const checkout = useCheckout();
+  const checkout = useCheckout(curso?.slug);
   if (!curso?.pagos_habilitados) {
     return (
       <a className="btn btn--outline" href={contactHref}>
@@ -30,8 +30,8 @@ function BuyButton({ label, curso, renovar = false }) {
 }
 
 /**
- * Estado del acceso al curso con la acción que corresponde: comprar, renovar o escribirnos.
- * `curso` son los datos públicos del curso (precio, moneda, días de acceso).
+ * Estado del acceso a un curso con la acción que corresponde: comprar, renovar o escribirnos.
+ * `curso` son los datos públicos de ese curso (dirección, precio, moneda, días de acceso).
  */
 export function AccessCard({ acceso, curso }) {
   if (!acceso) return null;
@@ -76,6 +76,14 @@ export function AccessCard({ acceso, curso }) {
           <BuyButton label={vencido ? 'Renovar con Mercado Pago' : 'Comprar con Mercado Pago'} curso={curso} renovar={vencido} />
         </div>
       </section>
+    );
+  }
+
+  if (acceso.motivo === 'curso_gratis') {
+    return (
+      <p className="access-note">
+        <Icon name="checkCircle" /> Curso gratuito: tenés acceso a todos los módulos.
+      </p>
     );
   }
 

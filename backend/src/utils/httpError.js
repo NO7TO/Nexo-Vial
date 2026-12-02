@@ -14,13 +14,18 @@ export function defaultCode(status) {
   return DEFAULT_CODES[status] ?? (status >= 500 ? 'error_interno' : 'error');
 }
 
-/** Error con estado HTTP y mensaje apto para mostrar al usuario. */
+/**
+ * Error con estado HTTP y mensaje apto para mostrar al usuario.
+ * `details`: errores por campo (se envían como `campos`); `extra`: datos que se agregan al error
+ * (por ejemplo, el curso que hay que comprar).
+ */
 export class HttpError extends Error {
-  constructor(status, message, { code, details } = {}) {
+  constructor(status, message, { code, details, extra } = {}) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
     this.code = code ?? defaultCode(status);
     this.details = details;
+    this.extra = extra;
   }
 }

@@ -1,10 +1,10 @@
-// Compra del curso: crea el pago y la preferencia de Mercado Pago, y habilita el acceso
-// cuando el pago se aprueba (webhook o confirmación al volver al sitio). Es idempotente.
+// Compra de un curso: crea el pago y la preferencia de Mercado Pago, y habilita el acceso a ese
+// curso cuando el pago se aprueba (webhook o confirmación al volver al sitio). Es idempotente.
 import mongoose from 'mongoose';
-import { Pago, User } from '../models/index.js';
+import { Pago, User, sePuedeComprar } from '../models/index.js';
 import { HttpError } from '../utils/httpError.js';
-import { addDays, DAY_MS } from '../utils/dates.js';
-import { getSettings } from './settings.service.js';
+import { addDays } from '../utils/dates.js';
+import { restarDias, sumarDias } from './cursos.service.js';
 import { mapPaymentStatus } from './mercadopago.service.js';
 
 const isHttps = (url) => /^https:\/\//i.test(url ?? '');
@@ -21,16 +21,17 @@ export function createPaymentService({ config, mercadopago, logger }) {
     if (!reservado) return Pago.findById(pago._id);
 
     const user = reservado.usuario ? await User.findById(reservado.usuario) : null;
-    if (!user) return reservado;
-    const desde = user.fecha_expiracion && user.fecha_expiracion > now ? user.fecha_expiracion : now;
-    user.fecha_expiracion = addDays(desde, reservado.dias_acceso);
-    user.activo = true;
-    user.fecha_desactivacion = null;
-    await user.save();
+    if (!user || !reservado.curso) return reservado;
+    const acceso = await sumarDias({ usuario: user._id, curso: reservado.curso, dias: reservado.dias_acceso, origen: 'pago', now });
 
-    reservado.acceso_hasta = user.fecha_expiracion;
+    reservado.acceso_hasta = acceso.fecha_expiracion;
     await reservado.save();
-    logger.info('Acceso habilitado por pago aprobado', { pagoId: reservado.id, userId: user.id, hasta: user.fecha_expiracion });
+    logger.info('Acceso habilitado por pago aprobado', {
+      pagoId: reservado.id,
+      userId: user.id,
+      cursoId: String(reservado.curso),
+      hasta: acceso.fecha_expiracion,
+    });
     return reservado;
   }
 
@@ -42,10 +43,8 @@ export function createPaymentService({ config, mercadopago, logger }) {
       { returnDocument: 'after' },
     );
     if (!marcado) return Pago.findById(pago._id);
-    const user = marcado.usuario ? await User.findById(marcado.usuario) : null;
-    if (user?.fecha_expiracion) {
-      user.fecha_expiracion = new Date(Math.max(now.getTime(), user.fecha_expiracion.getTime() - marcado.dias_acceso * DAY_MS));
-      await user.save();
+    if (marcado.usuario && marcado.curso) {
+      await restarDias({ usuario: marcado.usuario, curso: marcado.curso, dias: marcado.dias_acceso, now });
     }
     logger.warn('Acceso revocado por reembolso', { pagoId: marcado.id });
     return marcado;
@@ -90,35 +89,37 @@ export function createPaymentService({ config, mercadopago, logger }) {
   return {
     applyPayment,
 
-    /** Crea el registro del pago y la preferencia; devuelve la URL de Mercado Pago. */
-    async startCheckout(user, { now = new Date() } = {}) {
+    /** Crea el registro del pago y la preferencia para un curso; devuelve la URL de Mercado Pago. */
+    async startCheckout(user, curso, { now = new Date() } = {}) {
       if (!mercadopago.enabled) {
         throw new HttpError(503, 'Los pagos todavía no están habilitados. Escribinos y te ayudamos.', { code: 'pagos_no_disponibles' });
       }
-      const ajustes = await getSettings(config);
-      if (!(ajustes.precio > 0)) {
-        throw new HttpError(409, 'El precio del curso todavía no está definido.', { code: 'precio_no_definido' });
+      if (!curso?.publicado) throw new HttpError(404, 'No encontramos ese curso.', { code: 'curso_no_encontrado' });
+      if (curso.gratis) throw new HttpError(409, 'Este curso es gratis: no hace falta comprarlo.', { code: 'curso_gratis' });
+      if (!sePuedeComprar(curso)) {
+        throw new HttpError(409, 'El precio de este curso todavía no está definido.', { code: 'precio_no_definido' });
       }
 
-      const concepto = `${ajustes.titulo} · ${ajustes.dias_acceso} días de acceso`.slice(0, 200);
+      const concepto = `${curso.titulo} · ${curso.dias_acceso} días de acceso`.slice(0, 200);
       const pago = await Pago.create({
         usuario: user._id,
         email: user.email,
+        curso: curso._id,
         concepto,
-        monto: ajustes.precio,
-        moneda: ajustes.moneda,
-        dias_acceso: ajustes.dias_acceso,
+        monto: curso.precio,
+        moneda: curso.moneda,
+        dias_acceso: curso.dias_acceso,
       });
 
       const vuelta = `${config.frontendUrl}/app/pago?pago=${pago.id}`;
       const preferencia = {
         items: [
           {
-            id: 'curso-nexovial',
+            id: `curso-${curso.slug}`.slice(0, 120),
             title: concepto,
             quantity: 1,
-            unit_price: ajustes.precio,
-            currency_id: ajustes.moneda,
+            unit_price: curso.precio,
+            currency_id: curso.moneda,
           },
         ],
         payer: { email: user.email, name: user.nombre },
@@ -176,8 +177,10 @@ export function createPaymentService({ config, mercadopago, logger }) {
 }
 
 export function serializePago(p) {
+  const curso = p.curso && typeof p.curso === 'object' && p.curso.titulo ? p.curso : null;
   return {
     id: String(p._id),
+    curso: curso ? { id: String(curso._id), slug: curso.slug, titulo: curso.titulo } : p.curso ? { id: String(p.curso) } : null,
     estado: p.estado,
     estado_detalle: p.estado_detalle,
     concepto: p.concepto,

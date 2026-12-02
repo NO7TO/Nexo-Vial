@@ -6,7 +6,7 @@ import { Alert } from '../../components/Alert.jsx';
 import { FormField } from '../../components/FormField.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { PageLoader, Spinner } from '../../components/PageLoader.jsx';
-import { clearCursoCache } from '../../hooks/useCurso.js';
+import { clearCatalogoCache } from '../../hooks/useCatalogo.js';
 import { fieldErrors } from '../../lib/errors.js';
 import { ConfirmButton, ErrorList, PanelHead } from './shared.jsx';
 import { QuestionsEditor, toFormPreguntas, toPayloadPreguntas, validarPreguntas } from './QuestionsEditor.jsx';
@@ -30,7 +30,70 @@ const firma = (f) =>
     preguntas: toPayloadPreguntas(f.preguntas),
   });
 
-function Editor({ inicial, bunnyHabilitado }) {
+/** Mover el módulo a otro curso: queda al final de ese curso. */
+function MoverDeCurso({ modulo, cursos, onMovido, disabled }) {
+  const [destino, setDestino] = useState(modulo.curso ?? '');
+  const [moviendo, setMoviendo] = useState(false);
+  const [error, setError] = useState(null);
+  const actual = cursos.find((c) => c.id === modulo.curso);
+  const elegido = cursos.find((c) => c.id === destino);
+
+  const mover = async () => {
+    setMoviendo(true);
+    setError(null);
+    try {
+      const { modulo: m } = await api.panel.guardarModulo(modulo.id, { curso: destino });
+      clearCatalogoCache();
+      onMovido(m, elegido);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setMoviendo(false);
+    }
+  };
+
+  if (cursos.length < 2) {
+    return <p className="muted">Este módulo es de «{actual?.titulo ?? '—'}». Si creás otro curso, desde acá lo podés mover.</p>;
+  }
+  return (
+    <>
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <div className="manage__row">
+        <label className="field__label" htmlFor="curso-destino">
+          Curso
+        </label>
+        <select
+          id="curso-destino"
+          className="field__input field__input--sm"
+          value={destino}
+          onChange={(e) => setDestino(e.target.value)}
+          disabled={disabled || moviendo}
+        >
+          {cursos.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.titulo}
+              {c.publicado ? '' : ' (borrador)'}
+            </option>
+          ))}
+        </select>
+        {destino !== modulo.curso ? (
+          <ConfirmButton
+            className="btn btn--sm btn--outline"
+            variant="ok"
+            confirmLabel="Sí, mover"
+            warning={`El módulo pasa al final de «${elegido?.titulo}». Los alumnos de «${actual?.titulo}» dejan de verlo; su avance en este módulo se conserva.`}
+            onConfirm={mover}
+            disabled={disabled || moviendo}
+          >
+            {moviendo ? <Spinner /> : <Icon name="arrowRight" />} Mover a este curso
+          </ConfirmButton>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+function Editor({ inicial, cursos, bunnyHabilitado }) {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [modulo, setModulo] = useState(inicial);
@@ -90,7 +153,7 @@ function Editor({ inicial, bunnyHabilitado }) {
       setForm(nuevo);
       setGuardado(firma(nuevo));
       setAviso('Guardamos los cambios.');
-      clearCursoCache();
+      clearCatalogoCache();
       return true;
     } catch (err) {
       setErrors(fieldErrors(err));
@@ -109,7 +172,7 @@ function Editor({ inicial, bunnyHabilitado }) {
       const { modulo: m } = await api.panel.guardarModulo(modulo.id, { publicado });
       setModulo(m);
       setAviso(publicado ? 'El módulo está publicado: los alumnos ya lo ven.' : 'El módulo pasó a borrador: los alumnos ya no lo ven.');
-      clearCursoCache();
+      clearCatalogoCache();
     } catch (err) {
       setError(err);
     } finally {
@@ -122,8 +185,8 @@ function Editor({ inicial, bunnyHabilitado }) {
     setError(null);
     try {
       await api.panel.eliminarModulo(modulo.id);
-      clearCursoCache();
-      navigate('/panel/modulos', { replace: true });
+      clearCatalogoCache();
+      navigate(`/panel/modulos?curso=${modulo.curso}`, { replace: true });
     } catch (err) {
       setError(err);
       setSaving(false);
@@ -131,17 +194,18 @@ function Editor({ inicial, bunnyHabilitado }) {
   };
 
   const faltantes = modulo.faltantes ?? [];
+  const curso = cursos.find((c) => c.id === modulo.curso);
 
   return (
     <>
       <title>{`Módulo ${modulo.orden}: ${modulo.titulo} · Panel · Nexo Vial`}</title>
       <nav className="module-crumbs" aria-label="Ubicación">
-        <Link to="/panel/modulos">
-          <Icon name="arrowLeft" size={18} /> Módulos
+        <Link to={`/panel/modulos?curso=${modulo.curso}`}>
+          <Icon name="arrowLeft" size={18} /> Módulos{curso ? ` de «${curso.titulo}»` : ''}
         </Link>
       </nav>
       <PanelHead
-        kicker={`Módulo ${modulo.orden}`}
+        kicker={`Módulo ${modulo.orden}${curso ? ` · ${curso.titulo}` : ''}`}
         title={modulo.titulo}
         actions={
           <Link className="btn btn--outline" to={`/app/modulos/${modulo.id}`} target="_blank" rel="noopener">
@@ -272,6 +336,20 @@ function Editor({ inicial, bunnyHabilitado }) {
         </div>
       </form>
 
+      <section className="panel" aria-labelledby="curso-title">
+        <h2 id="curso-title">Curso</h2>
+        <MoverDeCurso
+          key={modulo.curso}
+          modulo={modulo}
+          cursos={cursos}
+          disabled={saving}
+          onMovido={(m, destino) => {
+            setModulo(m);
+            setAviso(`Movimos el módulo a «${destino?.titulo}»: quedó como módulo ${m.orden}.`);
+          }}
+        />
+      </section>
+
       {isAdmin ? (
         <section className="panel panel--danger" aria-labelledby="eliminar-title">
           <h2 id="eliminar-title">Eliminar módulo</h2>
@@ -330,5 +408,5 @@ export default function ModuloEditor() {
       </Alert>
     );
   }
-  return <Editor key={id} inicial={state.data.modulo} bunnyHabilitado={state.data.bunny_habilitado} />;
+  return <Editor key={id} inicial={state.data.modulo} cursos={state.data.cursos ?? []} bunnyHabilitado={state.data.bunny_habilitado} />;
 }

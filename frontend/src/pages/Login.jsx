@@ -14,6 +14,7 @@ export default function Login() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const next = safeNext(params.get('next'));
+  const conNext = params.has('next') ? `?next=${encodeURIComponent(next)}` : '';
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -56,10 +57,10 @@ export default function Login() {
       <title>Ingresar · Nexo Vial</title>
       <AuthLayout
         title="Ingresá a tu cuenta"
-        subtitle="Accedé a tu curso y retomá desde donde quedaste."
+        subtitle="Accedé a tus cursos y retomá desde donde quedaste."
         footer={
           <p>
-            ¿Todavía no tenés cuenta? <Link to="/registro">Creá una ahora</Link>
+            ¿Todavía no tenés cuenta? <Link to={`/registro${conNext}`}>Creá una ahora</Link>
           </p>
         }
       >

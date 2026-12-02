@@ -1,13 +1,21 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { AccessCard } from '../components/AccessCard.jsx';
+
+vi.mock('../api/client.js', async (original) => {
+  const real = await original();
+  return { ...real, api: { ...real.api, checkout: vi.fn() } };
+});
+const { api } = await import('../api/client.js');
+const { AccessCard } = await import('../components/AccessCard.jsx');
+const { ctaCurso, precioDe } = await import('../components/CourseOffer.jsx');
 import { GoogleButton } from '../components/GoogleButton.jsx';
 import { formatDuration, formatMoney, pluralDias, firstName } from '../lib/format.js';
 import { safeNext } from '../auth/RequireAuth.jsx';
 
 const enDias = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
-const curso = { titulo: 'Curso', precio: 2490, moneda: 'UYU', dias_acceso: 90, pagos_habilitados: true };
+const curso = { slug: 'manejo', titulo: 'Curso', precio: 2490, moneda: 'UYU', dias_acceso: 90, pagos_habilitados: true };
 const renderCard = (props) => render(<AccessCard {...props} />, { wrapper: MemoryRouter });
 
 describe('AccessCard', () => {
@@ -58,6 +66,35 @@ describe('AccessCard', () => {
     renderCard({ acceso: { tiene_acceso: false, motivo: 'usuario_inactivo' }, curso });
     expect(screen.getByRole('alert')).toHaveTextContent('Tu cuenta está desactivada');
   });
+
+  it('curso gratis: no ofrece comprar', () => {
+    renderCard({ acceso: { tiene_acceso: true, motivo: 'curso_gratis' }, curso: { ...curso, gratis: true, precio: 0 } });
+    expect(screen.getByText(/Curso gratuito/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mercado Pago/ })).not.toBeInTheDocument();
+  });
+
+  it('el botón de compra inicia el pago de ese curso', async () => {
+    api.checkout.mockRejectedValueOnce(new Error('Los pagos todavía no están habilitados.'));
+    renderCard({ acceso: { tiene_acceso: false, motivo: 'sin_compra' }, curso });
+    await userEvent.click(screen.getByRole('button', { name: /Comprar con Mercado Pago/ }));
+    expect(api.checkout).toHaveBeenCalledWith('manejo');
+    expect(await screen.findByText('Los pagos todavía no están habilitados.')).toBeInTheDocument();
+  });
+});
+
+describe('presentación de un curso', () => {
+  it('precio: gratis, con precio o sin definir', () => {
+    expect(precioDe({ gratis: true, precio: 0 })).toBe('Gratis');
+    expect(precioDe({ gratis: false, precio: 2490, moneda: 'UYU' })).toMatch(/2\.490/);
+    expect(precioDe({ gratis: false, precio: 0 })).toBeNull();
+  });
+
+  it('el botón lleva al curso con sesión, o a crear la cuenta y volver a ese curso', () => {
+    expect(ctaCurso(curso, true)).toEqual({ to: '/app/cursos/manejo', label: 'Ir al curso' });
+    expect(ctaCurso(curso, false)).toEqual({ to: '/registro?next=%2Fapp%2Fcursos%2Fmanejo', label: 'Comprar el curso' });
+    expect(ctaCurso({ ...curso, gratis: true }, false).label).toBe('Empezar gratis');
+    expect(ctaCurso({ ...curso, precio: 0 }, false)).toMatchObject({ href: expect.stringMatching(/^mailto:/), label: 'Escribinos' });
+  });
 });
 
 describe('GoogleButton', () => {
@@ -82,6 +119,7 @@ describe('utilidades', () => {
 
   it('solo permite redirigir a rutas internas del curso o del panel', () => {
     expect(safeNext('/app/modulos/1')).toBe('/app/modulos/1');
+    expect(safeNext('/app/cursos/manejo')).toBe('/app/cursos/manejo');
     expect(safeNext('/app/pago?pago=abc')).toBe('/app/pago?pago=abc');
     expect(safeNext('/panel/modulos')).toBe('/panel/modulos');
     expect(safeNext('https://evil.example')).toBe('/app');

@@ -1,5 +1,5 @@
 import cron from 'node-cron';
-import { deactivateExpiredUsers } from './expireUsers.js';
+import { processExpiredAccess } from './expireUsers.js';
 
 /**
  * Programa la tarea nocturna dentro del proceso de la API (por defecto 03:00, America/Montevideo).
@@ -9,7 +9,7 @@ import { deactivateExpiredUsers } from './expireUsers.js';
  * Heroku Scheduler, cron del servidor). La tarea es idempotente, así que no hay riesgo
  * si llegara a correr dos veces.
  */
-export function startExpirationScheduler({ config, logger, job = deactivateExpiredUsers, runOnStart = false }) {
+export function startExpirationScheduler({ config, logger, job = processExpiredAccess, runOnStart = false }) {
   if (!config.cron.enabled) {
     logger.info('Tarea nocturna deshabilitada en esta instancia (ENABLE_CRON=false).');
     return null;
@@ -25,12 +25,12 @@ export function startExpirationScheduler({ config, logger, job = deactivateExpir
       logger.info('Tarea nocturna completada', resultado);
       return resultado;
     },
-    { name: 'desactivar-usuarios-expirados', timezone: config.cron.timezone, noOverlap: true },
+    { name: 'accesos-vencidos', timezone: config.cron.timezone, noOverlap: true },
   );
   task.on('execution:failed', (ctx) => logger.error('Falló la tarea nocturna', { err: ctx.execution?.error }));
 
   // Al arrancar se ejecuta una vez: si la instancia estaba apagada a la hora programada
-  // (por ejemplo, el plan gratuito de Render se duerme), no queda ningún vencido sin procesar.
+  // (por ejemplo, el plan gratuito de Render se duerme), la limpieza opcional no se saltea.
   if (runOnStart) {
     Promise.resolve()
       .then(() => job({ purgeAfterDays: config.cron.purgeAfterDays }))

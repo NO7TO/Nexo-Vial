@@ -15,8 +15,8 @@ const logger = createLogger({ level: config.logLevel, json: config.isProduction 
 
 async function main() {
   await connectDB(config.mongodbUri, logger);
-  await runMigrations(logger);
-  if (config.seedOnStart) await seedCourseIfEmpty(logger);
+  await runMigrations({ config, logger });
+  if (config.seedOnStart) await seedCourseIfEmpty({ config, logger });
 
   const storage = await createStorage(config);
   const redis = config.rateLimit.redisUrl ? await createRedisStoreFactory(config.rateLimit.redisUrl, logger) : null;

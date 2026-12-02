@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { setSessionCookie, clearSessionCookie } from '../auth/cookies.js';
-import { checkUserAccess } from '../services/access.service.js';
+import { accountStatus } from '../services/access.service.js';
 import { applyAdminBootstrap } from '../services/roles.service.js';
 
 const email = z
@@ -46,7 +46,7 @@ export function createAuthRouter({ config, tokens, userService, passport, limite
   const sendSession = async (res, user, status = 200) => {
     await applyAdminBootstrap(user, config);
     setSessionCookie(res, tokens.signSession(user), config);
-    res.status(status).json({ user: user.toPublic(), acceso: checkUserAccess(user) });
+    res.status(status).json({ user: user.toPublic(), cuenta: accountStatus(user) });
   };
 
   router.post('/register', limiters.register, validate(registerSchema), async (req, res) => {
@@ -67,8 +67,8 @@ export function createAuthRouter({ config, tokens, userService, passport, limite
 
   // Responde 200 también sin sesión, para que el frontend no registre errores en consola.
   router.get('/me', (req, res) => {
-    if (!req.user) return res.json({ user: null, acceso: null });
-    return res.json({ user: req.user.toPublic(), acceso: checkUserAccess(req.user) });
+    if (!req.user) return res.json({ user: null, cuenta: null });
+    return res.json({ user: req.user.toPublic(), cuenta: accountStatus(req.user) });
   });
 
   // 1) Inicio del flujo: redirige a la pantalla de consentimiento de Google.

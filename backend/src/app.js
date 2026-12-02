@@ -17,7 +17,7 @@ import { originGuard, noStore, requestLogger } from './middleware/security.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
-import { createCourseRouter } from './routes/course.routes.js';
+import { createCursosRouter, createModulosRouter } from './routes/course.routes.js';
 import { createStreamRouter } from './routes/stream.routes.js';
 import { createPanelRouter } from './routes/panel.routes.js';
 import { createPaymentsRouter } from './routes/payments.routes.js';
@@ -109,10 +109,11 @@ export function createApp(config, deps = {}) {
   // --- API con límite por IP y sesión ---
   app.use('/api', limiters.api, noStore, authenticate({ config, tokens, logger }));
   app.use('/api/auth', createAuthRouter({ config, tokens, userService, passport, limiters, logger }));
-  app.use('/api/curso', createCourseRouter({ config, storage, tokens, bunny }));
+  app.use('/api/cursos', createCursosRouter({ config, storage }));
+  app.use('/api/modulos', createModulosRouter({ config, storage, tokens, bunny }));
   app.use('/api/panel', createPanelRouter({ config, storage, bunny, logger }));
   app.use('/api/pagos', createPaymentsRouter({ payments }));
-  app.use('/api/access', createAccessRouter());
+  app.use('/api/access', createAccessRouter({ config }));
   app.use('/api/account', createAccountRouter({ config, logger }));
   app.use('/api', notFound);
 

@@ -89,7 +89,12 @@ function BunnyPicker({ moduloId, onAsignado, onClose }) {
                   <span className="picker__meta">
                     <span className={`tag ${e.tag}`}>{e.label}</span>
                     {v.duracion_segundos ? <span>{formatDuration(v.duracion_segundos)}</span> : null}
-                    {v.modulo && !propio ? <span className="tag tag--amber">Ya está en el módulo {v.modulo.orden}</span> : null}
+                    {v.modulo && !propio ? (
+                      <span className="tag tag--amber">
+                        Ya está en el módulo {v.modulo.orden}
+                        {v.modulo.curso ? ` de «${v.modulo.curso.titulo}»` : ''}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 <button

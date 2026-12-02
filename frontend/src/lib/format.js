@@ -19,6 +19,7 @@ export function formatDuration(totalSeconds = 0) {
 }
 
 export const pluralDias = (n) => (n === 1 ? '1 día' : `${n} días`);
+export const pluralModulos = (n) => (n === 1 ? '1 módulo' : `${n} módulos`);
 
 export const firstName = (nombre = '') => nombre.trim().split(/\s+/)[0] || '';
 

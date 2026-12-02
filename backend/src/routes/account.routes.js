@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { User, Progreso, Pago } from '../models/index.js';
+import { Acceso, User, Progreso, Pago } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { clearSessionCookie } from '../auth/cookies.js';
-import { checkUserAccess } from '../services/access.service.js';
+import { accountStatus } from '../services/access.service.js';
 
 const updateSchema = z.object({
   nombre: z.string().trim().min(2, { error: 'Ingresá tu nombre (mínimo 2 caracteres).' }).max(80),
@@ -21,9 +21,10 @@ export function createAccountRouter({ config, logger }) {
 
   router.get('/export', async (req, res) => {
     const user = await User.findById(req.user._id).lean();
-    const [progresos, pagos] = await Promise.all([
+    const [progresos, pagos, accesos] = await Promise.all([
       Progreso.find({ usuario: req.user._id }).populate('modulo', 'orden titulo').lean(),
-      Pago.find({ usuario: req.user._id }).sort({ creado_en: -1 }).lean(),
+      Pago.find({ usuario: req.user._id }).sort({ creado_en: -1 }).populate('curso', 'titulo').lean(),
+      Acceso.find({ usuario: req.user._id }).populate('curso', 'titulo').lean(),
     ]);
     res.set('Content-Disposition', 'attachment; filename="nexovial-mis-datos.json"');
     res.json({
@@ -35,7 +36,6 @@ export function createAccountRouter({ config, logger }) {
         proveedores: user.proveedores,
         vinculado_con_google: Boolean(user.google_id),
         rol: user.rol,
-        fecha_expiracion: user.fecha_expiracion,
         activo: user.activo,
         fecha_desactivacion: user.fecha_desactivacion,
         ultimo_login: user.ultimo_login,
@@ -43,7 +43,8 @@ export function createAccountRouter({ config, logger }) {
         creado_en: user.creado_en,
         actualizado_en: user.actualizado_en,
       },
-      acceso: checkUserAccess(req.user),
+      cuenta: accountStatus(req.user),
+      accesos: accesos.map((a) => ({ curso: a.curso?.titulo ?? null, vence: a.fecha_expiracion, origen: a.origen })),
       avance: progresos.map((p) => ({
         modulo: p.modulo ? { orden: p.modulo.orden, titulo: p.modulo.titulo } : null,
         video_visto_en: p.video?.visto_en ?? null,
@@ -51,6 +52,7 @@ export function createAccountRouter({ config, logger }) {
         intentos: (p.intentos ?? []).map((i) => ({ fecha: i.fecha, aciertos: i.aciertos, total: i.total, aprobado: i.aprobado })),
       })),
       pagos: pagos.map((p) => ({
+        curso: p.curso?.titulo ?? null,
         concepto: p.concepto,
         monto: p.monto,
         moneda: p.moneda,
@@ -70,6 +72,7 @@ export function createAccountRouter({ config, logger }) {
 
   router.delete('/', validate(deleteSchema), async (req, res) => {
     await Progreso.deleteMany({ usuario: req.user._id });
+    await Acceso.deleteMany({ usuario: req.user._id });
     // Los cobros se conservan (obligación contable) pero sin datos personales.
     await Pago.updateMany({ usuario: req.user._id }, { $set: { usuario: null, email: null } });
     await User.deleteOne({ _id: req.user._id });

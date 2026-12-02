@@ -23,8 +23,8 @@ export default function Pagos() {
     <>
       <PanelHead kicker="Administración" title="Pagos">
         <p>
-          Últimos 200 intentos de compra con Mercado Pago. Los aprobados habilitan el acceso automáticamente; los reembolsos lo quitan. El
-          detalle de cada cobro está en tu cuenta de Mercado Pago.
+          Últimos 200 intentos de compra con Mercado Pago. Los aprobados habilitan el acceso a su curso automáticamente; los reembolsos lo
+          quitan. El detalle de cada cobro está en tu cuenta de Mercado Pago.
         </p>
       </PanelHead>
       {loading ??
@@ -37,6 +37,7 @@ export default function Pagos() {
                 <tr>
                   <th scope="col">Fecha</th>
                   <th scope="col">Alumno</th>
+                  <th scope="col">Curso</th>
                   <th scope="col">Importe</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Medio</th>
@@ -61,6 +62,7 @@ export default function Pagos() {
                           <span className="muted">Cuenta eliminada</span>
                         )}
                       </td>
+                      <td>{p.curso?.titulo ?? <span className="muted">—</span>}</td>
                       <td>
                         {formatMoney(p.monto, p.moneda)}
                         <small className="table__sub">{p.dias_acceso} días</small>

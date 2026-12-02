@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
-import { checkUserAccess, MOTIVO } from '../src/services/access.service.js';
+import { accountStatus, checkCourseAccess, MOTIVO } from '../src/services/access.service.js';
+import { slugify } from '../src/services/cursos.service.js';
+import { sePuedeComprar } from '../src/models/Curso.js';
 import {
   buildCourseState,
   summarizeCourse,
@@ -20,52 +22,79 @@ import { loadConfig } from '../src/config/env.js';
 import { testConfig } from './helpers.js';
 
 const NOW = new Date('2026-10-15T12:00:00Z');
-const user = (data = {}) => ({ _id: 'u1', activo: true, rol: 'alumno', fecha_expiracion: addDays(NOW, 90), ...data });
+const user = (data = {}) => ({ _id: 'u1', activo: true, rol: 'alumno', ...data });
+const CURSO = { _id: 'c1', slug: 'manejo', gratis: false, precio: 2490 };
+const acceso = (fecha = addDays(NOW, 90)) => ({ usuario: 'u1', curso: 'c1', fecha_expiracion: fecha });
 
-describe('checkUserAccess (checkAccess)', () => {
-  it('da acceso si la fecha actual es anterior a fecha_expiracion', () => {
-    const r = checkUserAccess(user(), NOW);
+describe('checkCourseAccess (acceso a cada curso)', () => {
+  it('da acceso si la fecha actual es anterior al vencimiento del acceso a ese curso', () => {
+    const r = checkCourseAccess(user(), CURSO, acceso(), NOW);
     expect(r.tiene_acceso).toBe(true);
     expect(r.motivo).toBe(MOTIVO.ACTIVO);
     expect(r.dias_restantes).toBe(90);
   });
 
   it('niega el acceso justo en la fecha de expiración (fecha actual < fecha_expiracion es estricto)', () => {
-    const r = checkUserAccess(user({ fecha_expiracion: NOW }), NOW);
+    const r = checkCourseAccess(user(), CURSO, acceso(NOW), NOW);
     expect(r.tiene_acceso).toBe(false);
     expect(r.motivo).toBe(MOTIVO.EXPIRADO);
     expect(r.dias_restantes).toBe(0);
   });
 
-  it('niega el acceso a usuarios vencidos aunque la tarea nocturna aún no los haya desactivado', () => {
-    const r = checkUserAccess(user({ fecha_expiracion: addDays(NOW, -1), activo: true }), NOW);
-    expect(r).toMatchObject({ tiene_acceso: false, motivo: MOTIVO.EXPIRADO });
+  it('niega el acceso si el acceso a ese curso venció (aunque la cuenta siga activa)', () => {
+    expect(checkCourseAccess(user(), CURSO, acceso(addDays(NOW, -1)), NOW)).toMatchObject({ tiene_acceso: false, motivo: MOTIVO.EXPIRADO });
   });
 
-  it('niega el acceso a usuarios desactivados manualmente', () => {
-    expect(checkUserAccess(user({ activo: false }), NOW)).toMatchObject({ tiene_acceso: false, motivo: MOTIVO.INACTIVO });
+  it('niega el acceso a cuentas desactivadas por un administrador', () => {
+    expect(checkCourseAccess(user({ activo: false }), CURSO, acceso(), NOW)).toMatchObject({
+      tiene_acceso: false,
+      motivo: MOTIVO.INACTIVO,
+    });
   });
 
   it('instructores y administradores siempre tienen acceso', () => {
     for (const rol of ['instructor', 'admin']) {
-      expect(checkUserAccess(user({ rol, fecha_expiracion: null }), NOW)).toMatchObject({ tiene_acceso: true, motivo: MOTIVO.STAFF });
+      expect(checkCourseAccess(user({ rol }), CURSO, null, NOW)).toMatchObject({ tiene_acceso: true, motivo: MOTIVO.STAFF });
     }
   });
 
   it('un alumno que todavía no compró el curso no tiene acceso', () => {
-    expect(checkUserAccess(user({ fecha_expiracion: null }), NOW)).toMatchObject({
+    expect(checkCourseAccess(user(), CURSO, null, NOW)).toMatchObject({
       tiene_acceso: false,
       motivo: MOTIVO.SIN_COMPRA,
       fecha_expiracion: null,
     });
   });
 
-  it('un alumno vencido y desactivado por la tarea nocturna figura como expirado', () => {
-    expect(checkUserAccess(user({ fecha_expiracion: addDays(NOW, -3), activo: false }), NOW).motivo).toBe(MOTIVO.EXPIRADO);
+  it('los cursos gratis se pueden cursar sin comprarlos (con la cuenta activa)', () => {
+    const gratis = { ...CURSO, gratis: true, precio: 0 };
+    expect(checkCourseAccess(user(), gratis, null, NOW)).toMatchObject({ tiene_acceso: true, motivo: MOTIVO.GRATIS, gratis: true });
+    expect(checkCourseAccess(user({ activo: false }), gratis, null, NOW).motivo).toBe(MOTIVO.INACTIVO);
   });
 
   it('cuenta los días restantes redondeando hacia arriba', () => {
-    expect(checkUserAccess(user({ fecha_expiracion: new Date(NOW.getTime() + 3 * 3600_000) }), NOW).dias_restantes).toBe(1);
+    expect(checkCourseAccess(user(), CURSO, acceso(new Date(NOW.getTime() + 3 * 3600_000)), NOW).dias_restantes).toBe(1);
+  });
+
+  it('el estado de la cuenta no depende de los cursos', () => {
+    expect(accountStatus(user())).toEqual({ rol: 'alumno', activo: true, staff: false });
+    expect(accountStatus(user({ rol: 'instructor' }))).toEqual({ rol: 'instructor', activo: true, staff: true });
+  });
+});
+
+describe('cursos: venta y direcciones', () => {
+  it('un curso se puede comprar solo si no es gratis y tiene precio', () => {
+    expect(sePuedeComprar({ gratis: false, precio: 2490 })).toBe(true);
+    // Precio 0 sin marcar «gratis» = precio sin definir: ni se vende ni se regala.
+    expect(sePuedeComprar({ gratis: false, precio: 0 })).toBe(false);
+    expect(sePuedeComprar({ gratis: true, precio: 2490 })).toBe(false);
+    expect(sePuedeComprar(null)).toBe(false);
+  });
+
+  it('arma la dirección del curso a partir del título', () => {
+    expect(slugify('Capacitación en Manejo Preventivo')).toBe('capacitacion-en-manejo-preventivo');
+    expect(slugify('  ¡Seguridad   vial 2026!  ')).toBe('seguridad-vial-2026');
+    expect(slugify('Ñandú')).toBe('nandu');
   });
 });
 

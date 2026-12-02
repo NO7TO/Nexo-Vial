@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { AuthLayout } from '../components/AuthLayout.jsx';
 import { GoogleButton } from '../components/GoogleButton.jsx';
 import { FormField } from '../components/FormField.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { Spinner } from '../components/PageLoader.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { safeNext } from '../auth/RequireAuth.jsx';
 import { fieldErrors } from '../lib/errors.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,6 +23,10 @@ function validar(form) {
 export default function Register() {
   const { user, register } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Al registrarse desde un curso (?next=/app/cursos/…), se vuelve a ese curso.
+  const next = safeNext(params.get('next'));
+  const conNext = params.has('next') ? `?next=${encodeURIComponent(next)}` : '';
   const [form, setForm] = useState({ nombre: '', email: '', password: '', acepta_privacidad: false });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -29,7 +34,7 @@ export default function Register() {
   // Evita que la redirección "ya tenés sesión" pise la navegación a la bienvenida tras registrarse.
   const justRegistered = useRef(false);
 
-  if (user && !justRegistered.current) return <Navigate to="/app" replace />;
+  if (user && !justRegistered.current) return <Navigate to={next} replace />;
 
   const update = (e) => {
     const { name, type, checked, value } = e.target;
@@ -47,7 +52,7 @@ export default function Register() {
     try {
       justRegistered.current = true;
       await register(form);
-      navigate('/app?bienvenida=1', { replace: true });
+      navigate(`${next}${next.includes('?') ? '&' : '?'}bienvenida=1`, { replace: true });
     } catch (err) {
       justRegistered.current = false;
       setErrors(fieldErrors(err));
@@ -61,10 +66,10 @@ export default function Register() {
       <title>Crear cuenta · Nexo Vial</title>
       <AuthLayout
         title="Creá tu cuenta"
-        subtitle="Con tu cuenta comprás el curso y tu avance queda guardado."
+        subtitle="Con tu cuenta comprás los cursos y tu avance queda guardado."
         footer={
           <p>
-            ¿Ya tenés cuenta? <Link to="/ingresar">Ingresá</Link>
+            ¿Ya tenés cuenta? <Link to={`/ingresar${conNext}`}>Ingresá</Link>
           </p>
         }
       >

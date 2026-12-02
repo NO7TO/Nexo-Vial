@@ -1,4 +1,4 @@
-// Carga (o actualiza) los módulos de ejemplo de media/catalog.json en la base de datos.
+// Carga (o actualiza) los módulos de ejemplo de media/catalog.json en el primer curso.
 //   npm run seed              -> upsert de los módulos de ejemplo por slug
 //   npm run seed -- --prune   -> además despublica los módulos de ejemplo que ya no están en el catálogo
 //   npm run seed -- --demo    -> crea usuarios de prueba de cada rol (solo fuera de producción)
@@ -6,10 +6,11 @@ import { parseArgs } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { loadDotEnv, loadConfig } from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
-import { User, Modulo, Progreso } from '../models/index.js';
+import { User, Modulo, Progreso, Acceso } from '../models/index.js';
 import { createLogger } from '../utils/logger.js';
 import { addDays } from '../utils/dates.js';
 import { syncCatalog } from '../services/catalog.service.js';
+import { ensureDefaultCourse } from '../services/cursos.service.js';
 import { runMigrations } from '../services/migrations.js';
 
 const { values: flags } = parseArgs({ options: { prune: { type: 'boolean' }, demo: { type: 'boolean' } } });
@@ -20,13 +21,13 @@ const logger = createLogger({ level: config.logLevel === 'silent' ? 'silent' : '
 
 const DEMO_PASSWORD = 'Demo12345!';
 
-async function seedModules() {
-  const { cargados, despublicados } = await syncCatalog({ prune: flags.prune });
-  logger.info(`Módulos de ejemplo cargados: ${cargados}`);
+async function seedModules(curso) {
+  const { cargados, despublicados } = await syncCatalog({ prune: flags.prune, curso });
+  logger.info(`Módulos de ejemplo cargados en «${curso.titulo}»: ${cargados}`);
   if (flags.prune) logger.info(`Módulos despublicados por no estar en el catálogo: ${despublicados}`);
 }
 
-async function upsertDemoUser({ email, nombre, rol = 'alumno', fecha_expiracion = null, activo = true }) {
+async function upsertDemoUser({ email, nombre, rol = 'alumno', activo = true, curso = null, vence = null }) {
   const password_hash = await bcrypt.hash(DEMO_PASSWORD, config.bcryptRounds);
   await User.updateOne(
     { email },
@@ -36,7 +37,6 @@ async function upsertDemoUser({ email, nombre, rol = 'alumno', fecha_expiracion 
         rol,
         password_hash,
         proveedores: ['local'],
-        fecha_expiracion,
         activo,
         fecha_desactivacion: activo ? null : new Date(),
         privacidad: { version: config.privacyPolicyVersion, aceptada_en: new Date() },
@@ -44,25 +44,34 @@ async function upsertDemoUser({ email, nombre, rol = 'alumno', fecha_expiracion 
     },
     { upsert: true },
   );
-  return User.findOne({ email });
+  const user = await User.findOne({ email });
+  if (curso && vence) {
+    await Acceso.updateOne(
+      { usuario: user._id, curso: curso._id },
+      { $set: { fecha_expiracion: vence, origen: 'manual' } },
+      { upsert: true },
+    );
+  }
+  return user;
 }
 
-async function seedDemoUsers() {
+async function seedDemoUsers(curso) {
   if (config.isProduction) throw new Error('--demo no está permitido con NODE_ENV=production.');
   const now = new Date();
   const alumno = await upsertDemoUser({
     email: 'alumno@nexovial.local',
     nombre: 'Lucía Fernández',
-    fecha_expiracion: addDays(now, config.accessDays),
+    curso,
+    vence: addDays(now, curso.dias_acceso ?? config.accessDays),
   });
   await upsertDemoUser({ email: 'nuevo@nexovial.local', nombre: 'Martín Suárez' });
-  await upsertDemoUser({ email: 'vence@nexovial.local', nombre: 'Acceso por vencer', fecha_expiracion: addDays(now, 5) });
-  await upsertDemoUser({ email: 'expirado@nexovial.local', nombre: 'Acceso vencido', fecha_expiracion: addDays(now, -10), activo: false });
+  await upsertDemoUser({ email: 'vence@nexovial.local', nombre: 'Acceso por vencer', curso, vence: addDays(now, 5) });
+  await upsertDemoUser({ email: 'expirado@nexovial.local', nombre: 'Acceso vencido', curso, vence: addDays(now, -10) });
   await upsertDemoUser({ email: 'instructor@nexovial.local', nombre: 'Instructor Demo', rol: 'instructor' });
   await upsertDemoUser({ email: 'admin@nexovial.local', nombre: 'Admin Demo', rol: 'admin' });
 
   // La alumna demo ya aprobó el primer módulo y vio el video del segundo.
-  const [primero, segundo] = await Modulo.find({ publicado: true }).sort({ orden: 1 }).limit(2).lean();
+  const [primero, segundo] = await Modulo.find({ curso: curso._id, publicado: true }).sort({ orden: 1 }).limit(2).lean();
   if (primero) {
     await Progreso.updateOne(
       { usuario: alumno._id, modulo: primero._id },
@@ -99,19 +108,21 @@ async function seedDemoUsers() {
   }
 
   logger.info(`Usuarios de prueba (contraseña: ${DEMO_PASSWORD}):`);
+  logger.info(`Accesos en el curso «${curso.titulo}»:`);
   logger.info('  alumno@nexovial.local      -> alumna con acceso vigente, módulo 1 aprobado');
-  logger.info('  nuevo@nexovial.local       -> alumno registrado que todavía no compró el curso');
+  logger.info('  nuevo@nexovial.local       -> alumno registrado que todavía no compró ningún curso');
   logger.info('  vence@nexovial.local       -> acceso que vence en 5 días');
   logger.info('  expirado@nexovial.local    -> acceso vencido');
   logger.info('  instructor@nexovial.local  -> instructor (panel de módulos y alumnos)');
-  logger.info('  admin@nexovial.local       -> administrador (además usuarios, pagos y ajustes)');
+  logger.info('  admin@nexovial.local       -> administrador (además cursos, usuarios y pagos)');
 }
 
 try {
   await connectDB(config.mongodbUri, logger);
-  await runMigrations(logger);
-  await seedModules();
-  if (flags.demo) await seedDemoUsers();
+  await runMigrations({ config, logger });
+  const curso = await ensureDefaultCourse(config);
+  await seedModules(curso);
+  if (flags.demo) await seedDemoUsers(curso);
   await disconnectDB();
 } catch (err) {
   logger.error(err.message);

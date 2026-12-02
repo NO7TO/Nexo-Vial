@@ -34,13 +34,19 @@ export default function Resumen() {
     <>
       <PanelHead kicker="Panel" title={`Hola, ${user?.nombre?.split(' ')[0] ?? ''}`}>
         <p>
-          Desde acá gestionás los módulos del curso, seguís el avance de los alumnos
-          {isAdmin ? ' y administrás usuarios, pagos y precio' : ''}.
+          Desde acá gestionás los módulos de cada curso, seguís el avance de los alumnos
+          {isAdmin ? ' y administrás los cursos, los usuarios y los pagos' : ''}.
         </p>
       </PanelHead>
       {loading ?? (
         <>
           <div className="stats">
+            <Stat
+              icon="graduation"
+              label="Cursos publicados"
+              value={`${state.data.resumen.cursos_publicados} / ${state.data.resumen.cursos}`}
+              to={isAdmin ? '/panel/cursos' : undefined}
+            />
             <Stat
               icon="layers"
               label="Módulos publicados"
@@ -48,7 +54,7 @@ export default function Resumen() {
               to="/panel/modulos"
             />
             <Stat icon="users" label="Alumnos registrados" value={state.data.resumen.alumnos} to="/panel/alumnos" />
-            <Stat icon="checkCircle" label="Con acceso vigente" value={state.data.resumen.con_acceso} />
+            <Stat icon="checkCircle" label="Accesos vigentes" value={state.data.resumen.accesos_vigentes} sub="sumando todos los cursos" />
             <Stat icon="award" label="Módulos aprobados" value={state.data.resumen.aprobaciones_30_dias} sub="últimos 30 días" />
             {state.data.resumen.pagos_30_dias ? (
               <Stat
@@ -98,7 +104,21 @@ export default function Resumen() {
             </ul>
           </section>
 
-          {state.data.resumen.modulos === 0 ? (
+          {state.data.resumen.cursos === 0 ? (
+            <Alert
+              tone="info"
+              title="Todavía no hay cursos"
+              action={
+                isAdmin ? (
+                  <Link className="btn btn--sm btn--primary" to="/panel/cursos">
+                    Crear el primero
+                  </Link>
+                ) : null
+              }
+            >
+              Cada curso tiene sus módulos, su precio y sus días de acceso.
+            </Alert>
+          ) : state.data.resumen.modulos === 0 ? (
             <Alert
               tone="info"
               title="Todavía no hay módulos"

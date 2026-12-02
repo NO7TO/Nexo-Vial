@@ -1,7 +1,17 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { User, Progreso, Pago } from '../src/models/index.js';
-import { connectTestDb, disconnectTestDb, clearDb, makeApp, registerAndLogin, createModulo, FRONTEND, DEFAULT_USER } from './helpers.js';
+import { Acceso, User, Progreso, Pago } from '../src/models/index.js';
+import {
+  connectTestDb,
+  disconnectTestDb,
+  clearDb,
+  makeApp,
+  registerAndLogin,
+  createModulo,
+  darAcceso,
+  FRONTEND,
+  DEFAULT_USER,
+} from './helpers.js';
 
 beforeAll(connectTestDb);
 afterAll(disconnectTestDb);
@@ -11,9 +21,11 @@ describe('derechos RGPD: /api/account', () => {
   const { app } = makeApp();
 
   it('exporta los datos personales en JSON (sin el hash de la contraseña)', async () => {
-    const { agent } = await registerAndLogin(app);
+    const { agent, user } = await registerAndLogin(app);
+    await darAcceso(user, { dias: 30, origen: 'pago' });
     const res = await agent.get('/api/account/export');
     expect(res.status).toBe(200);
+    expect(res.body.accesos).toEqual([expect.objectContaining({ curso: 'Curso de prueba', origen: 'pago' })]);
     expect(res.headers['content-disposition']).toMatch(/attachment; filename="nexovial-mis-datos.json"/);
     expect(res.body.usuario).toMatchObject({ email: DEFAULT_USER.email, nombre: DEFAULT_USER.nombre, rol: 'alumno' });
     expect(res.body).toHaveProperty('avance');
@@ -31,6 +43,7 @@ describe('derechos RGPD: /api/account', () => {
     const modulo = await createModulo();
     const { agent, user } = await registerAndLogin(app);
     await Progreso.create({ usuario: user._id, modulo: modulo._id });
+    await darAcceso(user);
     await Pago.create({
       usuario: user._id,
       email: user.email,
@@ -46,6 +59,7 @@ describe('derechos RGPD: /api/account', () => {
     expect(res.status).toBe(204);
     expect(await User.countDocuments()).toBe(0);
     expect(await Progreso.countDocuments()).toBe(0);
+    expect(await Acceso.countDocuments()).toBe(0);
     expect(await Pago.findOne().lean()).toMatchObject({ usuario: null, email: null, monto: 2490 });
     expect((await agent.get('/api/auth/me')).body.user).toBeNull();
   });

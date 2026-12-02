@@ -1,6 +1,6 @@
 // Lógica del curso: desbloqueo en orden, avance del video y corrección de las evaluaciones.
 // Las funciones puras (sin base de datos) están separadas para testearlas fácilmente.
-import { Modulo, Progreso, isStaff, tieneEvaluacion, MAX_INTENTOS_GUARDADOS } from '../models/index.js';
+import { Curso, Modulo, Progreso, isStaff, tieneEvaluacion, MAX_INTENTOS_GUARDADOS } from '../models/index.js';
 import { HttpError } from '../utils/httpError.js';
 
 export const ESTADO = Object.freeze({
@@ -139,29 +139,31 @@ export function gradeAnswers(modulo, respuestas = []) {
 // Acceso a datos
 // ---------------------------------------------------------------------------
 
-/** Módulos publicados con el estado y el avance del usuario. */
-export async function loadCourse(user) {
+/** Módulos publicados de un curso, con el estado y el avance del usuario. */
+export async function loadCourse(user, curso) {
   const staff = isStaff(user);
-  const [modulos, progresos] = await Promise.all([
-    Modulo.find({ publicado: true }).sort({ orden: 1, creado_en: 1 }).lean(),
-    Progreso.find({ usuario: user._id }).lean(),
-  ]);
+  const modulos = await Modulo.find({ curso: curso._id, publicado: true }).sort({ orden: 1, creado_en: 1 }).lean();
+  const progresos = await Progreso.find({ usuario: user._id, modulo: { $in: modulos.map((m) => m._id) } }).lean();
   return { states: buildCourseState(modulos, progresos, { staff }), staff };
 }
 
 /**
- * Un módulo desbloqueado para el usuario, con el anterior y el siguiente.
+ * Un módulo desbloqueado para el usuario, con su curso, el anterior y el siguiente.
  * Instructores y admins pueden abrir también módulos sin publicar (vista previa).
+ * `numero` es la posición entre los módulos publicados del curso (lo que ve el alumno).
  */
-export async function findModuleState(user, moduloId) {
-  const { states, staff } = await loadCourse(user);
-  const index = states.findIndex((s) => String(s.modulo._id) === String(moduloId));
+export async function findModuleState(user, moduloId, { modulo: precargado = null, curso: cursoPrecargado = null } = {}) {
+  const modulo = precargado ?? (await Modulo.findById(moduloId).lean());
+  if (!modulo) throw moduloNoEncontrado();
+  const curso = cursoPrecargado ?? (modulo.curso ? await Curso.findById(modulo.curso).lean() : null);
+  if (!curso) throw moduloNoEncontrado();
+  const { states, staff } = await loadCourse(user, curso);
+  const index = states.findIndex((s) => String(s.modulo._id) === String(modulo._id));
   if (index === -1) {
     if (!staff) throw moduloNoEncontrado();
-    const modulo = await Modulo.findById(moduloId).lean();
-    if (!modulo) throw moduloNoEncontrado();
     const progreso = await Progreso.findOne({ usuario: user._id, modulo: modulo._id }).lean();
     return {
+      curso,
       state: { modulo, progreso, estado: ESTADO.DISPONIBLE, desbloqueado: true },
       numero: modulo.orden,
       anterior: null,
@@ -173,10 +175,13 @@ export async function findModuleState(user, moduloId) {
   }
   const state = states[index];
   if (!state.desbloqueado) {
-    throw new HttpError(403, 'Primero tenés que aprobar los módulos anteriores.', { code: 'modulo_bloqueado' });
+    throw new HttpError(403, 'Primero tenés que aprobar los módulos anteriores.', {
+      code: 'modulo_bloqueado',
+      extra: { curso: curso.slug },
+    });
   }
-  // `numero`: posición entre los módulos publicados (los borradores no cuentan para los alumnos).
   return {
+    curso,
     state,
     numero: index + 1,
     anterior: states[index - 1] ?? null,

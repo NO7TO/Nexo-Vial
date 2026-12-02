@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Modulo } from '../models/index.js';
+import { Acceso, Curso, Modulo, isStaff } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate, validateObjectId } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
 import { minDate } from '../utils/dates.js';
-import { checkUserAccess } from '../services/access.service.js';
-import { getSettings } from '../services/settings.service.js';
+import { accountStatus, checkCourseAccess, MOTIVO } from '../services/access.service.js';
+import { accesosDe, findCurso, pagosHabilitados, resumenModulosPorCurso, serializeCurso } from '../services/cursos.service.js';
 import {
   ESTADO,
   loadCourse,
@@ -43,62 +43,144 @@ export function resolveBaseUrl(req, config) {
   return config.publicApiUrl ?? `${req.protocol}://${req.get('host')}`;
 }
 
-/** El curso requiere acceso vigente (compra activa) salvo para instructores y admins. */
-function requireCourseAccess(req, _res, next) {
-  const acceso = checkUserAccess(req.user);
-  if (acceso.tiene_acceso) return next();
-  const mensajes = {
-    sin_compra: 'Para ver los módulos tenés que comprar el curso.',
-    acceso_expirado: 'Tu acceso al curso venció. Podés renovarlo cuando quieras.',
-    usuario_inactivo: 'Tu cuenta está desactivada. Escribinos para reactivarla.',
-  };
-  return next(new HttpError(403, mensajes[acceso.motivo] ?? 'No tenés acceso al curso.', { code: acceso.motivo }));
+const MENSAJES_SIN_ACCESO = {
+  [MOTIVO.SIN_COMPRA]: 'Para ver los módulos de este curso tenés que comprarlo.',
+  [MOTIVO.EXPIRADO]: 'Tu acceso a este curso venció. Podés renovarlo cuando quieras.',
+  [MOTIVO.INACTIVO]: 'Tu cuenta está desactivada. Escribinos para reactivarla.',
+};
+
+/** Curso visible para quien pregunta: los borradores solo los ven instructores y admins. */
+async function cursoVisible(req, idOSlug) {
+  const curso = await findCurso(idOSlug);
+  if (!curso.publicado && !isStaff(req.user)) throw new HttpError(404, 'No encontramos ese curso.', { code: 'curso_no_encontrado' });
+  return curso;
 }
 
-export function createCourseRouter({ config, storage, tokens, bunny }) {
-  const router = Router();
+/** Estado de los módulos para el alumno: sin acceso, todo bloqueado salvo lo que ya aprobó. */
+function modulosConEstado(states, acceso, ctx) {
+  return states.map((s, i) => ({
+    ...serializeModuleSummary(s.modulo, ctx),
+    // El número que ve el alumno es la posición entre los publicados, no el orden interno.
+    orden: i + 1,
+    estado: acceso.tiene_acceso ? s.estado : s.estado === ESTADO.APROBADO ? ESTADO.APROBADO : ESTADO.BLOQUEADO,
+    progreso: serializeProgress(s.progreso),
+  }));
+}
 
-  // Público (landing): datos del curso y temario de los módulos publicados.
-  router.get('/', async (req, res) => {
-    const [ajustes, modulos] = await Promise.all([
-      getSettings(config),
-      Modulo.find({ publicado: true }).sort({ orden: 1, creado_en: 1 }).lean(),
-    ]);
-    const baseUrl = resolveBaseUrl(req, config);
-    res.json({
-      curso: { ...ajustes, pagos_habilitados: config.mercadopago.enabled && ajustes.precio > 0 },
-      // El número que ve el alumno es la posición entre los publicados, no el orden interno.
-      modulos: modulos.map((m, i) => ({ ...serializeModuleSummary(m, { storage, baseUrl }), orden: i + 1 })),
-    });
+/** Catálogo y estado de cada curso: /api/cursos */
+export function createCursosRouter({ config, storage }) {
+  const router = Router();
+  const ctx = (req) => ({ storage, baseUrl: resolveBaseUrl(req, config) });
+  const conResumen = (c, resumen) => ({
+    ...serializeCurso(c, resumen.get(String(c._id)) ?? { modulos: 0, duracion_segundos: 0 }),
+    pagos_habilitados: pagosHabilitados(config, c),
   });
 
-  // Estado del curso para el usuario: acceso, avance y estado de cada módulo.
-  router.get('/estado', requireAuth, async (req, res) => {
-    const acceso = checkUserAccess(req.user);
-    const baseUrl = resolveBaseUrl(req, config);
-    const { states } = await loadCourse(req.user);
+  // Público (landing): cursos publicados con su cantidad de módulos, duración y temario.
+  router.get('/', async (req, res) => {
+    const cursos = await Curso.find({ publicado: true }).sort({ orden: 1, creado_en: 1 }).lean();
+    const ids = cursos.map((c) => c._id);
+    const [resumen, modulos] = await Promise.all([
+      resumenModulosPorCurso(ids),
+      Modulo.find({ curso: { $in: ids }, publicado: true })
+        .sort({ orden: 1, creado_en: 1 })
+        .lean(),
+    ]);
+    const temario = new Map();
+    for (const m of modulos) {
+      const lista = temario.get(String(m.curso)) ?? [];
+      lista.push(m);
+      temario.set(String(m.curso), lista);
+    }
     res.json({
-      acceso,
-      resumen: summarizeCourse(states),
-      modulos: states.map((s, i) => ({
-        ...serializeModuleSummary(s.modulo, { storage, baseUrl }),
-        orden: i + 1,
-        estado: acceso.tiene_acceso ? s.estado : s.estado === ESTADO.APROBADO ? ESTADO.APROBADO : ESTADO.BLOQUEADO,
-        progreso: serializeProgress(s.progreso),
+      cursos: cursos.map((c) => ({
+        ...conResumen(c, resumen),
+        temario: (temario.get(String(c._id)) ?? []).map((m, i) => ({ ...serializeModuleSummary(m, ctx(req)), orden: i + 1 })),
       })),
     });
   });
 
-  router.use('/modulos/:id', requireAuth, validateObjectId(), requireCourseAccess);
+  // Mis cursos: cada curso con el acceso y el avance de la persona (los staff ven también los borradores).
+  router.get('/mios', requireAuth, async (req, res) => {
+    const cursos = await Curso.find(isStaff(req.user) ? {} : { publicado: true })
+      .sort({ orden: 1, creado_en: 1 })
+      .lean();
+    const [resumen, accesos] = await Promise.all([resumenModulosPorCurso(cursos.map((c) => c._id)), accesosDe(req.user._id)]);
+    const items = [];
+    for (const c of cursos) {
+      const { states } = await loadCourse(req.user, c);
+      items.push({
+        curso: conResumen(c, resumen),
+        acceso: checkCourseAccess(req.user, c, accesos.get(String(c._id))),
+        resumen: summarizeCourse(states),
+      });
+    }
+    res.json({ cursos: items, cuenta: accountStatus(req.user) });
+  });
+
+  // Público: un curso y su temario.
+  router.get('/:slug', async (req, res) => {
+    const curso = await cursoVisible(req, req.params.slug);
+    const modulos = await Modulo.find({ curso: curso._id, publicado: true }).sort({ orden: 1, creado_en: 1 }).lean();
+    const resumen = await resumenModulosPorCurso([curso._id]);
+    res.json({
+      curso: conResumen(curso, resumen),
+      modulos: modulos.map((m, i) => ({ ...serializeModuleSummary(m, ctx(req)), orden: i + 1 })),
+    });
+  });
+
+  // El curso para la persona: acceso, avance y estado de cada módulo.
+  router.get('/:slug/estado', requireAuth, async (req, res) => {
+    const curso = await cursoVisible(req, req.params.slug);
+    const accesoDoc = await Acceso.findOne({ usuario: req.user._id, curso: curso._id }).lean();
+    const acceso = checkCourseAccess(req.user, curso, accesoDoc);
+    const { states } = await loadCourse(req.user, curso);
+    const resumen = await resumenModulosPorCurso([curso._id]);
+    res.json({
+      curso: conResumen(curso, resumen),
+      acceso,
+      resumen: summarizeCourse(states),
+      modulos: modulosConEstado(states, acceso, ctx(req)),
+    });
+  });
+
+  return router;
+}
+
+/** Módulos: detalle, reproducción, avance del video y evaluación: /api/modulos/:id */
+export function createModulosRouter({ config, storage, tokens, bunny }) {
+  const router = Router();
+  const ctx = (req) => ({ storage, baseUrl: resolveBaseUrl(req, config) });
+
+  // Cada pedido carga el módulo y su curso y exige acceso vigente a ese curso.
+  router.use('/:id', requireAuth, validateObjectId(), async (req, _res, next) => {
+    const modulo = await Modulo.findById(req.params.id).lean();
+    const curso = modulo?.curso ? await Curso.findById(modulo.curso).lean() : null;
+    if (!modulo || !curso || (!curso.publicado && !isStaff(req.user))) {
+      throw new HttpError(404, 'No encontramos ese módulo.', { code: 'modulo_no_encontrado' });
+    }
+    const accesoDoc = await Acceso.findOne({ usuario: req.user._id, curso: curso._id }).lean();
+    const acceso = checkCourseAccess(req.user, curso, accesoDoc);
+    if (!acceso.tiene_acceso) {
+      throw new HttpError(403, MENSAJES_SIN_ACCESO[acceso.motivo] ?? 'No tenés acceso a este curso.', {
+        code: acceso.motivo,
+        extra: { curso: curso.slug },
+      });
+    }
+    req.ctx = { modulo, curso, acceso };
+    next();
+  });
+
+  const estado = (req) => findModuleState(req.user, req.params.id, { modulo: req.ctx.modulo, curso: req.ctx.curso });
 
   // Un módulo: datos, preguntas (sin las respuestas correctas) y avance.
-  router.get('/modulos/:id', async (req, res) => {
-    const { state, numero, anterior, siguiente, states, vistaPrevia } = await findModuleState(req.user, req.params.id);
+  router.get('/:id', async (req, res) => {
+    const { curso, state, numero, anterior, siguiente, states, vistaPrevia } = await estado(req);
     const m = state.modulo;
-    const baseUrl = resolveBaseUrl(req, config);
     res.json({
+      curso: { id: String(curso._id), slug: curso.slug, titulo: curso.titulo },
       modulo: {
-        ...serializeModuleSummary(m, { storage, baseUrl }),
+        ...serializeModuleSummary(m, ctx(req)),
         orden: numero,
         estado: state.estado,
         video_disponible: videoListo(m),
@@ -117,14 +199,15 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
   });
 
   // Reproducción: URL firmada que vence (Bunny) o fuentes locales con token de streaming.
-  router.get('/modulos/:id/reproduccion', async (req, res) => {
-    const { state } = await findModuleState(req.user, req.params.id);
+  router.get('/:id/reproduccion', async (req, res) => {
+    const { state } = await estado(req);
     const m = state.modulo;
     if (!videoListo(m)) throw new HttpError(409, 'El video de este módulo todavía no está disponible.', { code: 'video_no_disponible' });
 
     const now = new Date();
     const limites = [new Date(now.getTime() + config.storage.streamTokenMinutes * 60_000)];
-    if (req.user.rol === 'alumno' && req.user.fecha_expiracion) limites.push(req.user.fecha_expiracion);
+    const { acceso } = req.ctx;
+    if (acceso.motivo === MOTIVO.ACTIVO && acceso.fecha_expiracion) limites.push(new Date(acceso.fecha_expiracion));
     const expiresAt = minDate(...limites);
 
     if (m.video.proveedor === 'bunny') {
@@ -145,8 +228,8 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
   });
 
   // Avance del video (lo informa el reproductor mientras se ve).
-  router.post('/modulos/:id/progreso', validate(progresoSchema), async (req, res) => {
-    const { state } = await findModuleState(req.user, req.params.id);
+  router.post('/:id/progreso', validate(progresoSchema), async (req, res) => {
+    const { state } = await estado(req);
     const resultado = await recordWatchProgress({
       user: req.user,
       modulo: state.modulo,
@@ -158,10 +241,10 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
   });
 
   // Evaluación del módulo: se corrige acá; las respuestas correctas nunca viajan antes al navegador.
-  router.post('/modulos/:id/evaluacion', validate(evaluacionSchema), async (req, res) => {
-    const { state, numero, siguiente, staff } = await findModuleState(req.user, req.params.id);
+  router.post('/:id/evaluacion', validate(evaluacionSchema), async (req, res) => {
+    const { curso, state, numero, siguiente, staff } = await estado(req);
     const m = state.modulo;
-    if (!m.preguntas?.length) throw new HttpError(409, 'Este módulo todavía no tiene preguntas.', { code: 'sin_preguntas' });
+    if (!m.preguntas?.length) throw new HttpError(409, 'Este módulo no tiene preguntas.', { code: 'sin_preguntas' });
     if (!staff && !state.progreso?.video?.visto_en) {
       throw new HttpError(409, 'Primero terminá de ver el video del módulo.', { code: 'video_no_visto' });
     }
@@ -172,7 +255,7 @@ export function createCourseRouter({ config, storage, tokens, bunny }) {
 
     const resultado = gradeAnswers(m, req.valid.body.respuestas);
     const progreso = await recordAttempt({ user: req.user, modulo: m, resultado });
-    const { states } = await loadCourse(req.user);
+    const { states } = await loadCourse(req.user, curso);
 
     res.json({
       aprobado: resultado.aprobado,

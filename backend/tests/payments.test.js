@@ -1,11 +1,21 @@
 import crypto from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { Pago, User } from '../src/models/index.js';
+import { Acceso, Pago } from '../src/models/index.js';
 import { createMercadoPagoService } from '../src/services/mercadopago.service.js';
-import { updateSettings } from '../src/services/settings.service.js';
-import { addDays, DAY_MS } from '../src/utils/dates.js';
-import { connectTestDb, disconnectTestDb, clearDb, makeApp, testConfig, createUser, agentAs } from './helpers.js';
+import { DAY_MS } from '../src/utils/dates.js';
+import {
+  connectTestDb,
+  disconnectTestDb,
+  clearDb,
+  makeApp,
+  testConfig,
+  createUser,
+  createCurso,
+  cursoDePrueba,
+  agentAs,
+  SLUG_PRUEBA,
+} from './helpers.js';
 
 beforeAll(connectTestDb);
 afterAll(disconnectTestDb);
@@ -61,12 +71,15 @@ const aprobado = (pagoId, data = {}) => ({
   ...data,
 });
 
-async function iniciarCompra({ app, config }, user) {
-  await updateSettings(config, { precio: 2490, moneda: 'UYU', dias_acceso: 90 });
+/** Inicia la compra de un curso (por defecto el de prueba: 2490 UYU, 90 días). */
+async function iniciarCompra({ app, config }, user, curso = null) {
+  const slug = (curso ?? (await cursoDePrueba())).slug;
   const agent = agentAs(app, config, user);
-  const res = await agent.post('/api/pagos/checkout');
+  const res = await agent.post('/api/pagos/checkout').send({ curso: slug });
   return { agent, res };
 }
+
+const accesoDe = async (user, curso = null) => Acceso.findOne({ usuario: user._id, curso: (curso ?? (await cursoDePrueba()))._id }).lean();
 
 describe('checkout con Mercado Pago', () => {
   it('crea el pago y la preferencia, y devuelve el enlace de pago', async () => {
@@ -79,18 +92,20 @@ describe('checkout con Mercado Pago', () => {
     const pago = await Pago.findById(res.body.pago_id).lean();
     expect(pago).toMatchObject({
       estado: 'pendiente',
+      concepto: 'Curso de prueba · 90 días de acceso',
       monto: 2490,
       moneda: 'UYU',
       dias_acceso: 90,
       preference_id: 'pref-1',
       email: user.email,
     });
+    expect(String(pago.curso)).toBe((await cursoDePrueba()).id);
 
     const { body, idempotency } = ctx.fake.preferencias[0];
     expect(idempotency).toBe(`checkout-${pago._id}`);
     expect(body).toMatchObject({
       external_reference: String(pago._id),
-      items: [{ quantity: 1, unit_price: 2490, currency_id: 'UYU' }],
+      items: [{ id: `curso-${SLUG_PRUEBA}`, quantity: 1, unit_price: 2490, currency_id: 'UYU' }],
       payer: { email: user.email },
       auto_return: 'approved',
       notification_url: 'https://nexovial.example/api/webhooks/mercadopago',
@@ -98,41 +113,67 @@ describe('checkout con Mercado Pago', () => {
     });
   });
 
-  it('sin precio definido o sin Mercado Pago configurado no se puede comprar', async () => {
+  it('cada curso se compra con su propio precio y sus días', async () => {
     const ctx = setup();
     const user = await createUser({ acceso: false });
-    const sinPrecio = await agentAs(ctx.app, ctx.config, user).post('/api/pagos/checkout');
-    expect(sinPrecio.body.error.code).toBe('precio_no_definido');
+    const otro = await createCurso({ titulo: 'Manejo defensivo', precio: 1500, moneda: 'USD', dias_acceso: 30 });
+    const { res } = await iniciarCompra(ctx, user, otro);
+    expect(res.status).toBe(201);
+    expect(await Pago.findById(res.body.pago_id).lean()).toMatchObject({ monto: 1500, moneda: 'USD', dias_acceso: 30 });
+    expect(ctx.fake.preferencias[0].body.items[0]).toMatchObject({ unit_price: 1500, currency_id: 'USD' });
+  });
+
+  it('sin precio definido, gratis, en borrador o sin Mercado Pago configurado no se puede comprar', async () => {
+    const ctx = setup();
+    const user = await createUser({ acceso: false });
+    const agent = agentAs(ctx.app, ctx.config, user);
+    const comprar = (curso) => agent.post('/api/pagos/checkout').send({ curso });
+
+    // Precio 0 sin marcar «gratis» = precio sin definir.
+    const sinPrecio = await createCurso({ precio: 0 });
+    expect((await comprar(sinPrecio.slug)).body.error.code).toBe('precio_no_definido');
+    const gratis = await createCurso({ gratis: true, precio: 0 });
+    expect((await comprar(gratis.slug)).body.error.code).toBe('curso_gratis');
+    const borrador = await createCurso({ publicado: false });
+    expect((await comprar(borrador.slug)).status).toBe(404);
+    expect((await comprar('no-existe')).body.error.code).toBe('curso_no_encontrado');
+    expect((await agent.post('/api/pagos/checkout').send({})).status).toBe(400);
+    expect(await Pago.countDocuments()).toBe(0);
 
     const { app, config } = makeApp();
-    await updateSettings(config, { precio: 100 });
-    const sinMp = await agentAs(app, config, user).post('/api/pagos/checkout');
+    const curso = await cursoDePrueba();
+    const sinMp = await agentAs(app, config, user).post('/api/pagos/checkout').send({ curso: curso.slug });
     expect(sinMp.status).toBe(503);
     expect(sinMp.body.error.code).toBe('pagos_no_disponibles');
   });
 
   it('requiere sesión', async () => {
     const { app } = setup();
-    expect((await request(app).post('/api/pagos/checkout')).status).toBe(401);
+    expect((await request(app).post('/api/pagos/checkout').send({ curso: SLUG_PRUEBA })).status).toBe(401);
   });
 });
 
 describe('confirmación del pago', () => {
-  it('al volver de Mercado Pago se confirma y se habilita el acceso; es idempotente', async () => {
+  it('al volver de Mercado Pago se confirma y se habilita el acceso a ese curso; es idempotente', async () => {
     const ctx = setup();
     const user = await createUser({ acceso: false });
+    const otro = await createCurso();
     const { agent, res } = await iniciarCompra(ctx, user);
     ctx.fake.pagos.set('1001', aprobado(res.body.pago_id));
 
     const conf = await agent.post('/api/pagos/confirmar').send({ pago_id: res.body.pago_id, payment_id: '1001' });
     expect(conf.status).toBe(200);
-    expect(conf.body.pago).toMatchObject({ estado: 'aprobado', metodo: 'visa', payment_id: '1001' });
+    expect(conf.body.pago).toMatchObject({ estado: 'aprobado', metodo: 'visa', payment_id: '1001', curso: { slug: SLUG_PRUEBA } });
+    expect(conf.body.curso).toMatchObject({ slug: SLUG_PRUEBA, titulo: 'Curso de prueba' });
     expect(conf.body.acceso).toMatchObject({ tiene_acceso: true, dias_restantes: 90 });
+    expect(await accesoDe(user)).toMatchObject({ origen: 'pago' });
+    // Los demás cursos siguen sin comprar.
+    expect(await accesoDe(user, otro)).toBeNull();
 
-    const hasta = (await User.findById(user._id)).fecha_expiracion.getTime();
+    const hasta = (await accesoDe(user)).fecha_expiracion.getTime();
     // Repetir la confirmación (o que llegue el webhook) no vuelve a sumar días.
     await agent.post('/api/pagos/confirmar').send({ pago_id: res.body.pago_id, payment_id: '1001' });
-    expect((await User.findById(user._id)).fecha_expiracion.getTime()).toBe(hasta);
+    expect((await accesoDe(user)).fecha_expiracion.getTime()).toBe(hasta);
   });
 
   it('sin payment_id busca el pago por la referencia; si todavía no existe queda pendiente', async () => {
@@ -148,15 +189,16 @@ describe('confirmación del pago', () => {
     expect(ok.body.pago.estado).toBe('aprobado');
   });
 
-  it('una renovación suma los días al vencimiento vigente', async () => {
+  it('una renovación suma los días al vencimiento vigente de ese curso', async () => {
     const ctx = setup();
-    const vence = addDays(new Date(), 10);
-    const user = await createUser({ fecha_expiracion: vence });
+    const user = await createUser({ dias: 10 });
+    const vence = (await accesoDe(user)).fecha_expiracion;
     const { agent, res } = await iniciarCompra(ctx, user);
     ctx.fake.pagos.set('1001', aprobado(res.body.pago_id));
     await agent.post('/api/pagos/confirmar').send({ pago_id: res.body.pago_id, payment_id: '1001' });
-    const nuevo = (await User.findById(user._id)).fecha_expiracion.getTime();
+    const nuevo = (await accesoDe(user)).fecha_expiracion.getTime();
     expect(Math.abs(nuevo - (vence.getTime() + 90 * DAY_MS))).toBeLessThan(1000);
+    expect(await Acceso.countDocuments({ usuario: user._id })).toBe(1);
   });
 
   it('no habilita el acceso si el monto o la moneda no coinciden', async () => {
@@ -197,7 +239,7 @@ describe('webhook de Mercado Pago', () => {
       .send({ action: 'payment.updated', type: 'payment', data: { id: '1001' } });
     expect(hook.status).toBe(200);
     await expect.poll(async () => (await Pago.findById(res.body.pago_id)).estado).toBe('aprobado');
-    await expect.poll(async () => Boolean((await User.findById(user._id)).fecha_expiracion)).toBe(true);
+    await expect.poll(async () => Boolean(await accesoDe(user))).toBe(true);
   });
 
   it('con firma inválida responde 401 y no consulta el pago', async () => {
@@ -216,7 +258,8 @@ describe('webhook de Mercado Pago', () => {
     const { agent, res } = await iniciarCompra(ctx, user);
     ctx.fake.pagos.set('1001', aprobado(res.body.pago_id));
     await agent.post('/api/pagos/confirmar').send({ pago_id: res.body.pago_id, payment_id: '1001' });
-    expect((await agent.get('/api/access')).body.tiene_acceso).toBe(true);
+    const tieneAcceso = async () => (await agent.get(`/api/cursos/${SLUG_PRUEBA}/estado`)).body.acceso.tiene_acceso;
+    expect(await tieneAcceso()).toBe(true);
 
     ctx.fake.pagos.set('1001', aprobado(res.body.pago_id, { status: 'refunded' }));
     await request(ctx.app)
@@ -225,7 +268,7 @@ describe('webhook de Mercado Pago', () => {
       .set('x-signature', firmar({ dataId: '1001', requestId: 'r2' }))
       .send({ type: 'payment', data: { id: '1001' } });
     await expect.poll(async () => (await Pago.findById(res.body.pago_id)).estado).toBe('reembolsado');
-    await expect.poll(async () => (await agent.get('/api/access')).body.tiene_acceso).toBe(false);
+    await expect.poll(tieneAcceso).toBe(false);
   });
 
   it('mis pagos', async () => {
@@ -234,6 +277,6 @@ describe('webhook de Mercado Pago', () => {
     const { agent } = await iniciarCompra(ctx, user);
     const mios = await agent.get('/api/pagos');
     expect(mios.body.pagos).toHaveLength(1);
-    expect(mios.body.pagos[0]).toMatchObject({ estado: 'pendiente', monto: 2490 });
+    expect(mios.body.pagos[0]).toMatchObject({ estado: 'pendiente', monto: 2490, curso: { slug: SLUG_PRUEBA, titulo: 'Curso de prueba' } });
   });
 });

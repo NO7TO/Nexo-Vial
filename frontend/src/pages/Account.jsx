@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useCurso } from '../hooks/useCurso.js';
-import { AccessCard } from '../components/AccessCard.jsx';
+import { useApi } from '../hooks/useApi.js';
 import { Alert } from '../components/Alert.jsx';
+import { EstadoCurso } from '../components/EstadoCurso.jsx';
 import { FormField } from '../components/FormField.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Spinner } from '../components/PageLoader.jsx';
@@ -66,9 +66,38 @@ function Pagos() {
   );
 }
 
+/** Los cursos comprados (vigentes o vencidos) con su vencimiento. */
+function MisAccesos({ isStaff }) {
+  const state = useApi((signal) => api.misCursos({ signal }), []);
+  if (isStaff) {
+    return <p className="muted">Como instructor o administrador ves todos los cursos, sin vencimiento.</p>;
+  }
+  if (state.status === 'loading') return <p className="muted">Cargando tus cursos…</p>;
+  if (state.status === 'error' && !state.data) return <Alert tone="danger">{state.error.message}</Alert>;
+  const comprados = state.data.cursos.filter((c) => ['acceso_activo', 'acceso_expirado'].includes(c.acceso.motivo));
+  if (!comprados.length) {
+    return (
+      <p className="muted">
+        Todavía no compraste ningún curso. <Link to="/app">Ver los cursos</Link>
+      </p>
+    );
+  }
+  return (
+    <ul className="access-list">
+      {comprados.map(({ curso, acceso }) => (
+        <li key={curso.id}>
+          <Link to={`/app/cursos/${curso.slug}`} className="access-list__title">
+            {curso.titulo}
+          </Link>
+          <EstadoCurso curso={curso} acceso={acceso} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function Account() {
-  const { user, acceso, isStaff, setUser, clearSession } = useAuth();
-  const curso = useCurso().data?.curso;
+  const { user, isStaff, setUser, clearSession } = useAuth();
   const [nombre, setNombre] = useState(user?.nombre ?? '');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(null);
@@ -134,12 +163,12 @@ export default function Account() {
         <div className="container narrow">
           <header className="page-head">
             <p className="kicker">Mi cuenta</p>
-            <h1>Tus datos y tu acceso</h1>
+            <h1>Tus datos y tus cursos</h1>
           </header>
 
           <section className="panel" aria-labelledby="acceso-title">
-            <h2 id="acceso-title">Acceso al curso</h2>
-            {acceso ? <AccessCard acceso={acceso} curso={curso} /> : null}
+            <h2 id="acceso-title">Acceso a los cursos</h2>
+            <MisAccesos isStaff={isStaff} />
             <dl className="facts">
               <div>
                 <dt>Tipo de cuenta</dt>
@@ -149,12 +178,6 @@ export default function Account() {
                 <dt>Cuenta creada</dt>
                 <dd>{user?.creado_en ? formatDate(user.creado_en) : '—'}</dd>
               </div>
-              {!isStaff ? (
-                <div>
-                  <dt>Vencimiento del acceso</dt>
-                  <dd>{user?.fecha_expiracion ? formatDate(user.fecha_expiracion) : 'Sin compra'}</dd>
-                </div>
-              ) : null}
               <div>
                 <dt>Forma de ingreso</dt>
                 <dd>{(user?.proveedores ?? []).map((p) => PROVEEDORES[p] ?? p).join(' y ') || '—'}</dd>
@@ -198,7 +221,7 @@ export default function Account() {
           <section className="panel" aria-labelledby="privacidad-title">
             <h2 id="privacidad-title">Privacidad</h2>
             <p>
-              Podés descargar una copia de tus datos (cuenta, avance en el curso y pagos) en formato JSON. Más información en la{' '}
+              Podés descargar una copia de tus datos (cuenta, cursos, avance y pagos) en formato JSON. Más información en la{' '}
               <Link to="/privacidad">Política de privacidad</Link>.
             </p>
             {exportError ? <Alert tone="danger">{exportError}</Alert> : null}
@@ -210,9 +233,9 @@ export default function Account() {
           <section className="panel panel--danger" aria-labelledby="eliminar-title">
             <h2 id="eliminar-title">Eliminar mi cuenta</h2>
             <p>
-              Se borran tu cuenta, tu avance en el curso y tus datos personales de forma permanente, y perdés el acceso al curso aunque esté
-              vigente. Los registros de pago se conservan sin tus datos personales, por obligaciones contables. Esta acción no se puede
-              deshacer.
+              Se borran tu cuenta, tu avance en los cursos y tus datos personales de forma permanente, y perdés el acceso a los cursos
+              aunque esté vigente. Los registros de pago se conservan sin tus datos personales, por obligaciones contables. Esta acción no
+              se puede deshacer.
             </p>
             {deleteError ? <Alert tone="danger">{deleteError}</Alert> : null}
             <form onSubmit={remove} className="form form--inline">

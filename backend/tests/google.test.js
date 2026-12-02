@@ -1,12 +1,11 @@
 import crypto from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { User } from '../src/models/index.js';
+import { Acceso, User } from '../src/models/index.js';
 import { createApp } from '../src/app.js';
 import { createPassport } from '../src/auth/passport.js';
 import { createUserService } from '../src/services/user.service.js';
-import { DAY_MS } from '../src/utils/dates.js';
-import { connectTestDb, disconnectTestDb, clearDb, testConfig, FRONTEND, getCookie, DEFAULT_USER } from './helpers.js';
+import { connectTestDb, disconnectTestDb, clearDb, testConfig, FRONTEND, getCookie, DEFAULT_USER, darAcceso } from './helpers.js';
 
 beforeAll(connectTestDb);
 afterAll(disconnectTestDb);
@@ -83,10 +82,10 @@ describe('Google OAuth con Passport', () => {
 
     const me = await agent.get('/api/auth/me');
     expect(me.body.user).toMatchObject({ nombre: 'Lucía Gómez', email: 'lucia@gmail.com', proveedores: ['google'], rol: 'alumno' });
-    expect(me.body.acceso).toMatchObject({ tiene_acceso: false, motivo: 'sin_compra' });
+    expect(me.body.cuenta).toMatchObject({ rol: 'alumno', staff: false });
 
     const user = await User.findOne({ google_id: 'google-123' });
-    expect(user.fecha_expiracion).toBeNull();
+    expect(await Acceso.countDocuments({ usuario: user._id })).toBe(0);
   });
 
   it('un segundo ingreso reutiliza la misma cuenta (no cambia el acceso comprado)', async () => {
@@ -94,14 +93,15 @@ describe('Google OAuth con Passport', () => {
     const first = request.agent(app);
     const s1 = await startFlow(first);
     await first.get(`/api/auth/google/callback?code=c1&state=${s1.state}`);
-    const original = new Date(Date.now() + 30 * DAY_MS);
-    await User.updateOne({ google_id: 'google-123' }, { $set: { fecha_expiracion: original } });
+    const original = (await darAcceso(await User.findOne({ google_id: 'google-123' }), { dias: 30 })).fecha_expiracion;
 
     const second = request.agent(app);
     const s2 = await startFlow(second);
     await second.get(`/api/auth/google/callback?code=c2&state=${s2.state}`);
     expect(await User.countDocuments()).toBe(1);
-    expect((await User.findOne({ google_id: 'google-123' })).fecha_expiracion).toEqual(original);
+    const accesos = await Acceso.find({}).lean();
+    expect(accesos).toHaveLength(1);
+    expect(accesos[0].fecha_expiracion).toEqual(original);
   });
 
   it('vincula una cuenta existente con el mismo email verificado', async () => {

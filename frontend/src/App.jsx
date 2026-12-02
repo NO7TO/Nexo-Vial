@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout.jsx';
 import { RequireAuth } from './auth/RequireAuth.jsx';
 import Landing from './pages/Landing.jsx';
@@ -9,7 +9,9 @@ import Privacy from './pages/Privacy.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 // Las páginas públicas van en el bundle principal (se pueden abrir directo desde un enlace);
-// el curso y el panel se cargan bajo demanda.
+// los cursos y el panel se cargan bajo demanda.
+const CursoPublico = lazy(() => import('./pages/CursoPublico.jsx'));
+const MisCursos = lazy(() => import('./pages/MisCursos.jsx'));
 const Curso = lazy(() => import('./pages/Curso.jsx'));
 const Modulo = lazy(() => import('./pages/Modulo.jsx'));
 const Pago = lazy(() => import('./pages/Pago.jsx'));
@@ -17,6 +19,8 @@ const Account = lazy(() => import('./pages/Account.jsx'));
 
 const PanelLayout = lazy(() => import('./pages/panel/PanelLayout.jsx'));
 const PanelResumen = lazy(() => import('./pages/panel/Resumen.jsx'));
+const PanelCursos = lazy(() => import('./pages/panel/Cursos.jsx'));
+const PanelCursoEditor = lazy(() => import('./pages/panel/CursoEditor.jsx'));
 const PanelModulos = lazy(() => import('./pages/panel/Modulos.jsx'));
 const PanelModuloEditor = lazy(() => import('./pages/panel/ModuloEditor.jsx'));
 const PanelAsignarVideos = lazy(() => import('./pages/panel/AsignarVideos.jsx'));
@@ -24,7 +28,6 @@ const PanelAlumnos = lazy(() => import('./pages/panel/Alumnos.jsx'));
 const PanelAlumno = lazy(() => import('./pages/panel/Alumno.jsx'));
 const PanelUsuarios = lazy(() => import('./pages/panel/Usuarios.jsx'));
 const PanelPagos = lazy(() => import('./pages/panel/Pagos.jsx'));
-const PanelAjustes = lazy(() => import('./pages/panel/Ajustes.jsx'));
 
 const STAFF = ['instructor', 'admin'];
 const ADMIN = ['admin'];
@@ -44,8 +47,10 @@ export default function App() {
         <Route path="ingresar" element={<Login />} />
         <Route path="registro" element={<Register />} />
         <Route path="privacidad" element={<Privacy />} />
+        <Route path="cursos/:slug" element={<CursoPublico />} />
 
-        <Route path="app" element={privada(<Curso />)} />
+        <Route path="app" element={privada(<MisCursos />)} />
+        <Route path="app/cursos/:slug" element={privada(<Curso />)} />
         <Route path="app/modulos/:id" element={privada(<Modulo />)} />
         <Route path="app/pago" element={privada(<Pago />)} />
         <Route path="app/cuenta" element={privada(<Account />)} />
@@ -59,6 +64,8 @@ export default function App() {
           }
         >
           <Route index element={<PanelResumen />} />
+          <Route path="cursos" element={soloAdmin(<PanelCursos />)} />
+          <Route path="cursos/:id" element={soloAdmin(<PanelCursoEditor />)} />
           <Route path="modulos" element={<PanelModulos />} />
           <Route path="modulos/asignar-videos" element={<PanelAsignarVideos />} />
           <Route path="modulos/:id" element={<PanelModuloEditor />} />
@@ -66,7 +73,8 @@ export default function App() {
           <Route path="alumnos/:id" element={<PanelAlumno />} />
           <Route path="usuarios" element={soloAdmin(<PanelUsuarios />)} />
           <Route path="pagos" element={soloAdmin(<PanelPagos />)} />
-          <Route path="ajustes" element={soloAdmin(<PanelAjustes />)} />
+          {/* Antes había una sola página de ajustes del curso: ahora cada curso tiene los suyos. */}
+          <Route path="ajustes" element={<Navigate to="/panel/cursos" replace />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 

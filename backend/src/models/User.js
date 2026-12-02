@@ -23,10 +23,9 @@ const userSchema = new mongoose.Schema(
     proveedores: { type: [{ type: String, enum: ['local', 'google'] }], default: [] },
     rol: { type: String, enum: ROLES, default: 'alumno' },
 
-    // Acceso al curso: null hasta la primera compra; cada pago aprobado lo extiende
-    // los días configurados. checkAccess compara la fecha actual con este valor.
+    // Versión anterior (un solo curso): la migración lo pasa a un Acceso y lo borra.
     fecha_expiracion: { type: Date, default: null },
-    // Lo pone en false la tarea nocturna cuando la fecha de expiración ya pasó.
+    // Cuenta habilitada. La desactiva un admin (el vencimiento de cada curso va en Acceso).
     activo: { type: Boolean, default: true },
     fecha_desactivacion: { type: Date, default: null },
 
@@ -42,8 +41,6 @@ const userSchema = new mongoose.Schema(
   },
 );
 
-// Usado por la tarea nocturna para encontrar usuarios vencidos.
-userSchema.index({ activo: 1, fecha_expiracion: 1 });
 userSchema.index({ rol: 1, creado_en: -1 });
 
 userSchema.methods.toPublic = function toPublic() {
@@ -53,7 +50,6 @@ userSchema.methods.toPublic = function toPublic() {
     email: this.email,
     rol: this.rol,
     proveedores: this.proveedores,
-    fecha_expiracion: this.fecha_expiracion,
     activo: this.activo,
     creado_en: this.creado_en,
   };

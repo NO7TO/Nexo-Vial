@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.js';
 import { hasSessionHint, setSessionHint } from '../lib/storage.js';
-import { clearCursoCache } from '../hooks/useCurso.js';
+import { clearCatalogoCache } from '../hooks/useCatalogo.js';
 
 const AuthContext = createContext(null);
 
@@ -17,18 +17,18 @@ export function AuthProvider({ children }) {
   const [state, setState] = useState(() => ({
     status: shouldCheckOnLoad() ? 'loading' : 'ready',
     user: null,
-    acceso: null,
+    // Estado de la cuenta ({ rol, activo, staff }); el acceso es por curso y lo trae cada página.
+    cuenta: null,
     fin: null,
   }));
 
   const applySession = useCallback((data, fin = null) => {
     setSessionHint(Boolean(data?.user));
-    setState({ status: 'ready', user: data?.user ?? null, acceso: data?.acceso ?? null, fin: data?.user ? null : fin });
+    setState({ status: 'ready', user: data?.user ?? null, cuenta: data?.cuenta ?? null, fin: data?.user ? null : fin });
   }, []);
 
   // Setters estables: las páginas los usan dentro de efectos sin provocar recargas en cadena.
   const setUser = useCallback((user) => setState((s) => ({ ...s, user })), []);
-  const setAcceso = useCallback((acceso) => setState((s) => ({ ...s, acceso })), []);
 
   const refresh = useCallback(async () => {
     try {
@@ -53,29 +53,28 @@ export function AuthProvider({ children }) {
       refresh,
       async login(credentials) {
         const data = await api.login(credentials);
-        clearCursoCache();
+        clearCatalogoCache();
         applySession(data);
         return data;
       },
       async register(data) {
         const res = await api.register(data);
-        clearCursoCache();
+        clearCatalogoCache();
         applySession(res);
         return res;
       },
       async logout() {
         await api.logout().catch(() => {});
-        clearCursoCache();
+        clearCatalogoCache();
         applySession(null, 'logout');
       },
       setUser,
-      setAcceso,
       clearSession(fin = 'expirada') {
-        clearCursoCache();
+        clearCatalogoCache();
         applySession(null, fin);
       },
     }),
-    [state, refresh, applySession, setUser, setAcceso],
+    [state, refresh, applySession, setUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

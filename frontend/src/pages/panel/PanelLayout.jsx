@@ -9,19 +9,17 @@ import '../../styles/panel.css';
 
 const LINKS = [
   { to: '/panel', label: 'Resumen', icon: 'chart', end: true },
+  { to: '/panel/cursos', label: 'Cursos', icon: 'graduation', admin: true },
   { to: '/panel/modulos', label: 'Módulos', icon: 'layers' },
   { to: '/panel/alumnos', label: 'Alumnos', icon: 'users' },
-];
-const ADMIN_LINKS = [
-  { to: '/panel/usuarios', label: 'Usuarios', icon: 'shield' },
-  { to: '/panel/pagos', label: 'Pagos', icon: 'card' },
-  { to: '/panel/ajustes', label: 'Ajustes', icon: 'settings' },
+  { to: '/panel/usuarios', label: 'Usuarios', icon: 'shield', admin: true },
+  { to: '/panel/pagos', label: 'Pagos', icon: 'card', admin: true },
 ];
 
 /** Panel de instructores y administradores: navegación lateral y contenido. */
 export default function PanelLayout() {
   const { user, isAdmin } = useAuth();
-  const links = isAdmin ? [...LINKS, ...ADMIN_LINKS] : LINKS;
+  const links = LINKS.filter((l) => isAdmin || !l.admin);
   return (
     <>
       <title>Panel · Nexo Vial</title>
@@ -45,8 +43,8 @@ export default function PanelLayout() {
               ))}
             </ul>
           </nav>
-          <NavLink to="/app" className="panel-nav__link panel-nav__back">
-            <Icon name="graduation" size={18} /> Ver el curso
+          <NavLink to="/app" end className="panel-nav__link panel-nav__back">
+            <Icon name="eye" size={18} /> Ver como alumno
           </NavLink>
         </aside>
         <div className="panel-main">

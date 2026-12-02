@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert } from '../../components/Alert.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { PageLoader } from '../../components/PageLoader.jsx';
-import { formatDate, pluralDias } from '../../lib/format.js';
+import { formatDate, formatMoney, pluralDias } from '../../lib/format.js';
 
 export function PanelHead({ kicker, title, children, actions }) {
   return (
@@ -55,12 +55,14 @@ export const VIDEO_ESTADO = {
   error: { label: 'Error', tag: 'tag--red' },
 };
 
-/** Estado del acceso de un usuario (respuesta de checkUserAccess en la API). */
+/** Estado del acceso de un usuario a un curso (respuesta de checkCourseAccess en la API). */
 export function AccesoTag({ acceso }) {
   if (!acceso) return null;
   switch (acceso.motivo) {
     case 'staff':
       return <span className="tag tag--teal">Staff</span>;
+    case 'curso_gratis':
+      return <span className="tag tag--green">Curso gratis</span>;
     case 'acceso_activo':
       return (
         <span
@@ -177,5 +179,61 @@ export function ConfirmButton({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Selector del curso con el que se trabaja (módulos, alumnos, videos). */
+export function CursoSelect({ cursos, value, onChange, label = 'Curso' }) {
+  if (!cursos?.length) return null;
+  return (
+    <label className="course-select">
+      <span className="course-select__label">{label}</span>
+      <select className="field__input field__input--sm" value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+        {cursos.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.titulo}
+            {c.publicado ? '' : ' (borrador)'}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Avisos sobre Mercado Pago para quien define precios. */
+export function MercadoPagoAviso({ mercadopago }) {
+  if (!mercadopago) return null;
+  if (!mercadopago.habilitado) {
+    return (
+      <Alert tone="warning" title="Mercado Pago sin configurar" className="mb">
+        Hasta que se carguen las credenciales en el servidor (ver docs/pagos.md), los alumnos ven un botón para escribirles en lugar del
+        pago.
+      </Alert>
+    );
+  }
+  if (mercadopago.prueba) {
+    return (
+      <Alert tone="warning" title="Mercado Pago en modo de prueba" className="mb">
+        Los pagos no son reales. Cambiá a las credenciales de producción antes de vender.
+      </Alert>
+    );
+  }
+  return null;
+}
+
+/** Precio de un curso para las listas del panel. */
+export function PrecioTag({ curso }) {
+  if (curso.gratis) return <span className="tag tag--green">Gratis</span>;
+  if (!(curso.precio > 0)) {
+    return (
+      <span className="tag tag--amber" title="Sin precio no se puede comprar">
+        Sin precio
+      </span>
+    );
+  }
+  return (
+    <span className="tag">
+      {formatMoney(curso.precio, curso.moneda)} · {pluralDias(curso.dias_acceso)}
+    </span>
   );
 }

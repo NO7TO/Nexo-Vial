@@ -3,3 +3,5 @@ export { Modulo, VIDEO_ESTADOS, videoListo, faltantesParaPublicar, tieneEvaluaci
 export { Progreso, MAX_INTENTOS_GUARDADOS } from './Progreso.js';
 export { Pago, PAGO_ESTADOS } from './Pago.js';
 export { Ajustes, AJUSTES_ID } from './Ajustes.js';
+export { Curso, sePuedeComprar } from './Curso.js';
+export { Acceso } from './Acceso.js';

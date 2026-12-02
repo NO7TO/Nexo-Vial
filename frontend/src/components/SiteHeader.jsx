@@ -6,8 +6,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 
 const LANDING_LINKS = [
   { href: '/#nosotros', label: 'Nosotros' },
-  { href: '/#curso', label: 'El curso' },
-  { href: '/#programa', label: 'Programa' },
+  { href: '/#cursos', label: 'Cursos' },
   { href: '/#preguntas', label: 'Preguntas' },
   { href: '/#contacto', label: 'Contacto' },
 ];
@@ -53,7 +52,7 @@ export function SiteHeader() {
             <ul className="site-nav__links">
               <li>
                 <NavLink to="/app" end>
-                  Mi curso
+                  Mis cursos
                 </NavLink>
               </li>
               {isStaff ? (
@@ -77,15 +76,15 @@ export function SiteHeader() {
 
           <div className="site-nav__actions">
             {status === 'loading' ? (
-              // Verificando una sesión recordada: mostramos el acceso al curso sin parpadeos.
+              // Verificando una sesión recordada: mostramos el acceso a los cursos sin parpadeos.
               <Link className="btn btn--primary btn--sm" to="/app">
-                Mi curso
+                Mis cursos
               </Link>
             ) : user ? (
               <>
                 {!inApp ? (
                   <Link className="btn btn--primary btn--sm" to="/app">
-                    Mi curso
+                    Mis cursos
                   </Link>
                 ) : null}
                 <button type="button" className="btn btn--outline btn--sm" onClick={handleLogout}>

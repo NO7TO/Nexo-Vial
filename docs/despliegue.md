@@ -48,9 +48,19 @@ Las variables `VITE_*` se leen al compilar: si las cambiás, volvé a desplegar.
 1. Verificá `https://tu-dominio/api/health` → `{"status":"ok","db":"conectada"}`.
 2. Ingresá con el email de `ADMIN_EMAILS` (o creá la cuenta con ese email): entrás como administrador y aparece **Panel** en el menú.
 3. **Panel → Resumen**: Bunny Stream y Mercado Pago tienen que figurar como configurados.
-4. **Panel → Ajustes**: precio, moneda y días de acceso.
-5. **Panel → Módulos**: subí el video de cada módulo, revisá las preguntas y publicalos.
+4. **Panel → Cursos**: nombre, descripción, precio, moneda y días de acceso de cada curso (y los cursos nuevos).
+5. **Panel → Módulos**: elegí el curso, subí el video de cada módulo, revisá las preguntas y publicalos.
 6. Hacé una compra de prueba ([pagos.md](pagos.md#3-probar-antes-de-vender)).
+
+### Si la base ya tenía datos de la versión de un solo curso
+
+Al iniciar, la API pasa los datos sola (y una sola vez) al esquema de varios cursos:
+
+- Crea el primer curso con el nombre, el precio, la moneda y los días que estaban en **Panel → Ajustes** (o en `CURSO_*` si nunca se guardaron), publicado.
+- Le asigna todos los módulos y los pagos existentes.
+- El vencimiento de cada alumno pasa a ser su acceso a ese curso (con la misma fecha). Los alumnos que la versión anterior había desactivado solo por vencer quedan con la cuenta activa (y el acceso vencido); los desactivados a mano siguen desactivados.
+
+No hay que hacer nada: en el log aparece `Migración a varios cursos` con lo que pasó. Después, el nombre y el precio se cambian desde **Panel → Cursos**.
 
 ### Si la base ya tenía datos de la versión anterior (SACSEVI)
 
@@ -82,15 +92,15 @@ Mismas variables que en Hostinger, con `NODE_VERSION=24`. `FRONTEND_URL` se pued
 | `STATIC_DIR` | Sirve el build del sitio desde la API | — |
 | `TRUST_PROXY` | Proxies delante de la API (IP real para el rate limit) | `0` |
 | `ADMIN_EMAILS` | Emails que entran como administradores | — |
-| `ACCESS_DAYS` | Días de acceso iniciales por compra (después, Panel → Ajustes) | `90` |
-| `CURSO_TITULO`, `CURSO_PRECIO`, `CURSO_MONEDA` | Valores iniciales del curso (después, Panel → Ajustes) | — / `0` / `UYU` |
+| `ACCESS_DAYS` | Días de acceso del primer curso (después, Panel → Cursos) | `90` |
+| `CURSO_TITULO`, `CURSO_PRECIO`, `CURSO_MONEDA` | Datos del primer curso, si la base no tiene ninguno (después, Panel → Cursos) | — / `0` / `UYU` |
 | `VIDEO_MINIMO_VISTO` | % del video que hay que ver para habilitar la evaluación | `90` |
 | `BUNNY_*` | Videos ([videos.md](videos.md)) | — |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_STATEMENT_DESCRIPTOR` | Pagos ([pagos.md](pagos.md)) | — / — / `NEXOVIAL` |
 | `GOOGLE_*` | Login con Google | — |
-| `SEED_ON_START` | Carga el contenido del curso si la base no tiene módulos | `false` |
+| `SEED_ON_START` | Si la base no tiene módulos, crea el primer curso y le carga el contenido | `false` |
 | `ENABLE_CRON`, `CRON_EXPIRE_SCHEDULE`, `CRON_TZ` | Tarea nocturna de vencimientos | `true`, `0 3 * * *`, Montevideo |
-| `PURGE_AFTER_DAYS` | Elimina cuentas vencidas hace más de N días (0 = nunca) | `0` |
+| `PURGE_AFTER_DAYS` | Elimina las cuentas de alumnos con todos sus accesos vencidos (y sin ingresar) hace más de N días (0 = nunca) | `0` |
 | `BCRYPT_ROUNDS` | Costo del hash de contraseñas | `12` |
 | `REDIS_URL` | Rate limit compartido entre varias instancias | — |
 

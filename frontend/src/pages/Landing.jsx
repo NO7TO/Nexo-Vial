@@ -2,10 +2,11 @@ import { Link, useSearchParams } from 'react-router';
 import { Icon } from '../components/Icon.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { LogoMark } from '../components/Logo.jsx';
+import { CourseCard, CourseSteps, PriceCard, ProgramList, precioDe } from '../components/CourseOffer.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useCurso } from '../hooks/useCurso.js';
+import { useCatalogo } from '../hooks/useCatalogo.js';
 import { SITE, contactHref, groupHref } from '../config/site.js';
-import { formatDuration, formatLongDuration, formatMoney, pluralDias } from '../lib/format.js';
+import { pluralDias, pluralModulos } from '../lib/format.js';
 import '../styles/landing.css';
 
 const QUE_HACEMOS = [
@@ -32,20 +33,42 @@ const TEMAS = [
   { titulo: 'Circulación urbana y en ruta', texto: 'Frenado, distancias de seguridad y adelantamientos.' },
 ];
 
-function preguntas({ dias, precioTexto }) {
+const INTRO_CURSO =
+  'Un recorrido completo por el rol del instructor: desde la normativa de tránsito, la entrevista inicial y el plan personalizado de cada alumno hasta la circulación en ruta y el examen, con el alumno como protagonista.';
+
+/** Preguntas frecuentes: con un solo curso hablan de ese curso; con varios, de cómo funcionan los cursos. */
+function preguntas({ curso, varios }) {
+  const dias = curso?.dias_acceso ?? 90;
+  const precio = precioDe(curso);
+  const costo = varios
+    ? {
+        p: '¿Cuánto cuestan y cómo se pagan?',
+        r: 'Cada curso tiene su precio, que ves en su página, y se compra por separado: pagás solo el que necesitás. Se paga una sola vez con Mercado Pago (tarjeta de crédito, débito o dinero en tu cuenta de Mercado Pago). No es una suscripción: no hay cobros automáticos.',
+      }
+    : curso?.gratis
+      ? { p: '¿Cuánto cuesta?', r: 'Es gratis: solo necesitás crear tu cuenta para empezar.' }
+      : {
+          p: '¿Cuánto cuesta y cómo se paga?',
+          r: `${precio ? `${precio}, en un único pago` : 'Es un único pago'} con Mercado Pago (tarjeta de crédito, débito o dinero en tu cuenta de Mercado Pago). No es una suscripción: no hay cobros automáticos.`,
+        };
+  const acceso = varios
+    ? {
+        p: '¿Cuánto tiempo tengo acceso?',
+        r: 'Depende del curso: en la página de cada uno figuran los días de acceso desde la compra. En «Mis cursos» siempre ves la fecha exacta de vencimiento, y si necesitás más tiempo podés renovarlo.',
+      }
+    : curso?.gratis
+      ? null
+      : {
+          p: '¿Cuánto tiempo tengo acceso?',
+          r: `${pluralDias(dias)} desde la compra. En tu cuenta siempre vas a ver la fecha exacta de vencimiento, y si necesitás más tiempo podés renovarlo.`,
+        };
   return [
     {
-      p: '¿Cómo funciona el curso?',
+      p: varios ? '¿Cómo funcionan los cursos?' : '¿Cómo funciona el curso?',
       r: 'Son módulos en video que se habilitan en orden. Al final de los módulos hay una evaluación corta: cuando la respondés bien, se desbloquea el módulo siguiente. Podés reintentarla las veces que necesites.',
     },
-    {
-      p: '¿Cuánto cuesta y cómo se paga?',
-      r: `${precioTexto ? `${precioTexto}, en un único pago` : 'Es un único pago'} con Mercado Pago (tarjeta de crédito, débito o dinero en tu cuenta de Mercado Pago). No es una suscripción: no hay cobros automáticos.`,
-    },
-    {
-      p: '¿Cuánto tiempo tengo acceso?',
-      r: `${pluralDias(dias)} desde la compra. En tu panel siempre vas a ver la fecha exacta de vencimiento, y si necesitás más tiempo podés renovarlo.`,
-    },
+    costo,
+    acceso,
     { p: '¿Puedo ingresar con mi cuenta de Google?', r: 'Sí. Podés registrarte e ingresar con Google o con tu email y una contraseña.' },
     {
       p: '¿Qué necesito para ver los videos?',
@@ -55,7 +78,7 @@ function preguntas({ dias, precioTexto }) {
       p: '¿Capacitan a todo el equipo de una escuela de conducir?',
       r: 'Sí. Escribinos y armamos una propuesta para tu escuela: cantidad de instructores, acompañamiento y asesoramiento en los procesos de enseñanza.',
     },
-  ];
+  ].filter(Boolean);
 }
 
 /** Vista previa del curso (decorativa): así se ve el avance por módulos. */
@@ -100,26 +123,20 @@ function CoursePreview({ modulos }) {
 
 export default function Landing() {
   const { user, status } = useAuth();
-  const { data } = useCurso();
+  const { data } = useCatalogo();
   const [params] = useSearchParams();
 
   // Mientras se verifica una sesión recordada, asumimos que la persona ya tiene cuenta (evita un parpadeo del botón).
   const conCuenta = Boolean(user) || status === 'loading';
   const ctaTo = conCuenta ? '/app' : '/registro';
-  const ctaLabel = conCuenta ? 'Ir a mi curso' : 'Empezar ahora';
+  const ctaLabel = conCuenta ? 'Ir a mis cursos' : 'Empezar ahora';
 
-  const curso = data?.curso;
-  const modulos = data?.modulos ?? [];
+  // Con un solo curso la landing lo presenta completo (precio y programa); con varios, muestra el catálogo.
+  const cursos = data?.cursos ?? [];
+  const varios = cursos.length > 1;
+  const curso = varios ? null : (cursos[0] ?? null);
+  const modulos = (curso ?? cursos[0])?.temario ?? [];
   const dias = curso?.dias_acceso ?? 90;
-  const precioTexto = curso?.precio > 0 ? formatMoney(curso.precio, curso.moneda) : null;
-  const duracionTotal = modulos.reduce((acc, m) => acc + (m.duracion_segundos ?? 0), 0);
-
-  const pasos = [
-    { icon: 'user', titulo: 'Creá tu cuenta', texto: 'Con tu email o con tu cuenta de Google, en menos de un minuto.' },
-    { icon: 'card', titulo: 'Comprá el curso', texto: `Un único pago con Mercado Pago y ${pluralDias(dias)} de acceso.` },
-    { icon: 'play', titulo: 'Mirá cada módulo', texto: 'Videos a tu ritmo, desde la computadora, la tablet o el celular.' },
-    { icon: 'checkCircle', titulo: 'Respondé y avanzá', texto: 'Al aprobar cada evaluación se habilita el módulo siguiente.' },
-  ];
 
   return (
     <>
@@ -145,21 +162,35 @@ export default function Landing() {
                 {ctaLabel}
                 <Icon name="arrowRight" />
               </Link>
-              <a className="btn btn--ghost-light btn--lg" href="#programa">
-                Ver el programa
+              <a className="btn btn--ghost-light btn--lg" href={varios ? '#cursos' : '#programa'}>
+                {varios ? 'Ver los cursos' : 'Ver el programa'}
               </a>
             </div>
-            <ul className="hero__points">
-              <li>
-                <Icon name="film" /> {modulos.length ? `${modulos.length} módulos en video` : 'Módulos en video'}
-              </li>
-              <li>
-                <Icon name="checkCircle" /> Evaluaciones para avanzar
-              </li>
-              <li>
-                <Icon name="clock" /> {pluralDias(dias)} de acceso
-              </li>
-            </ul>
+            {varios ? (
+              <ul className="hero__points">
+                <li>
+                  <Icon name="graduation" /> {cursos.length} cursos online
+                </li>
+                <li>
+                  <Icon name="checkCircle" /> Módulos en video con evaluaciones
+                </li>
+                <li>
+                  <Icon name="card" /> Pagás solo el curso que elegís
+                </li>
+              </ul>
+            ) : (
+              <ul className="hero__points">
+                <li>
+                  <Icon name="film" /> {modulos.length ? `${pluralModulos(modulos.length)} en video` : 'Módulos en video'}
+                </li>
+                <li>
+                  <Icon name="checkCircle" /> Evaluaciones para avanzar
+                </li>
+                <li>
+                  <Icon name="clock" /> {curso?.gratis ? 'Gratis, con tu cuenta' : `${pluralDias(dias)} de acceso`}
+                </li>
+              </ul>
+            )}
           </div>
           <div className="hero__visual">
             <CoursePreview modulos={modulos} />
@@ -232,99 +263,54 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="section" id="curso" aria-labelledby="curso-title">
-        <div className="container course">
-          <div>
-            <p className="kicker">Curso online</p>
-            <h2 id="curso-title">{curso?.titulo ?? 'Capacitación a instructores de escuelas de conducir'}</h2>
-            <p className="section__intro">
-              Un recorrido completo por el rol del instructor: desde la normativa de tránsito, la entrevista inicial y el plan personalizado
-              de cada alumno hasta la circulación en ruta y el examen, con el alumno como protagonista.
-            </p>
-            <ol className="steps">
-              {pasos.map((p, i) => (
-                <li key={p.titulo} className="step">
-                  <span className="step__icon">
-                    <Icon name={p.icon} size={22} />
-                  </span>
-                  <div>
-                    <h3>
-                      <span className="sr-only">Paso {i + 1}: </span>
-                      {p.titulo}
-                    </h3>
-                    <p>{p.texto}</p>
-                  </div>
-                </li>
+      {varios ? (
+        <section className="section" id="cursos" aria-labelledby="cursos-title">
+          <div className="container">
+            <header className="section__head">
+              <p className="kicker">Cursos online</p>
+              <h2 id="cursos-title">Elegí tu curso</h2>
+              <p className="section__intro">
+                Cada curso tiene sus módulos en video y sus evaluaciones. Comprás solo el que necesitás y lo hacés a tu ritmo.
+              </p>
+            </header>
+            <ul className="course-grid">
+              {cursos.map((c) => (
+                <CourseCard key={c.id} curso={c} />
               ))}
-            </ol>
-          </div>
-          <aside className="price" aria-label="Precio del curso">
-            <p className="price__label">Acceso completo</p>
-            <p className="price__amount">{precioTexto ?? 'Consultá el precio'}</p>
-            <p className="price__note">{precioTexto ? 'Pago único · sin suscripción' : 'Escribinos y te contamos'}</p>
-            <ul className="price__list">
-              <li>
-                <Icon name="check" /> {modulos.length ? `${modulos.length} módulos en video` : 'Todos los módulos en video'}
-                {duracionTotal > 0 ? ` (${formatLongDuration(duracionTotal)})` : ''}
-              </li>
-              <li>
-                <Icon name="check" /> Evaluaciones para avanzar de módulo
-              </li>
-              <li>
-                <Icon name="check" /> {pluralDias(dias)} de acceso desde la compra
-              </li>
-              <li>
-                <Icon name="check" /> Pago seguro con Mercado Pago
-              </li>
             </ul>
-            {precioTexto ? (
-              <Link className="btn btn--primary btn--lg btn--block" to={conCuenta ? '/app' : '/registro'}>
-                {conCuenta ? 'Ir a mi curso' : 'Comprar el curso'}
-              </Link>
-            ) : (
-              <a className="btn btn--primary btn--lg btn--block" href={contactHref}>
-                Escribinos
-              </a>
-            )}
-          </aside>
-        </div>
-      </section>
+            <div className="how">
+              <h3 className="how__title">Cómo funciona</h3>
+              <CourseSteps generico />
+            </div>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="section" id="cursos" aria-labelledby="curso-title">
+            <div className="container course">
+              <div>
+                <p className="kicker">Curso online</p>
+                <h2 id="curso-title">{curso?.titulo ?? 'Capacitación a instructores de escuelas de conducir'}</h2>
+                <p className="section__intro">{curso?.descripcion || INTRO_CURSO}</p>
+                <CourseSteps curso={curso} />
+              </div>
+              <PriceCard curso={curso} conCuenta={conCuenta} />
+            </div>
+          </section>
 
-      <section className="section section--tint" id="programa" aria-labelledby="programa-title">
-        <div className="container">
-          <header className="section__head">
-            <p className="kicker">Programa</p>
-            <h2 id="programa-title">{modulos.length ? `${modulos.length} módulos, en este orden` : 'Lo que vas a recorrer'}</h2>
-          </header>
-          {modulos.length ? (
-            <ol className="program">
-              {modulos.map((m) => (
-                <li key={m.id} className="program__item">
-                  <span className="program__num">{m.orden}</span>
-                  <div>
-                    {m.seccion ? <p className="program__section">{m.seccion}</p> : null}
-                    <h3 className="program__name">{m.titulo}</h3>
-                    {m.descripcion ? <p className="program__desc">{m.descripcion}</p> : null}
-                  </div>
-                  {m.duracion_segundos ? <span className="program__time">{formatDuration(m.duracion_segundos)}</span> : null}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <ol className="program">
-              {TEMAS.map((t, i) => (
-                <li key={t.titulo} className="program__item">
-                  <span className="program__num">{i + 1}</span>
-                  <div>
-                    <h3 className="program__name">{t.titulo}</h3>
-                    <p className="program__desc">{t.texto}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </section>
+          <section className="section section--tint" id="programa" aria-labelledby="programa-title">
+            <div className="container">
+              <header className="section__head">
+                <p className="kicker">Programa</p>
+                <h2 id="programa-title">
+                  {modulos.length > 1 ? `${modulos.length} módulos, en este orden` : modulos.length ? 'Un módulo' : 'Lo que vas a recorrer'}
+                </h2>
+              </header>
+              <ProgramList modulos={modulos.length ? modulos : TEMAS.map((t, i) => ({ ...t, descripcion: t.texto, orden: i + 1 }))} />
+            </div>
+          </section>
+        </>
+      )}
 
       <section className="section" id="con-quienes" aria-labelledby="con-quienes-title">
         <div className="container">
@@ -361,7 +347,7 @@ export default function Landing() {
             <h2 id="preguntas-title">Antes de empezar</h2>
           </header>
           <div className="faq__list">
-            {preguntas({ dias, precioTexto }).map((q) => (
+            {preguntas({ curso, varios }).map((q) => (
               <details key={q.p} className="faq__item">
                 <summary>{q.p}</summary>
                 <p>{q.r}</p>

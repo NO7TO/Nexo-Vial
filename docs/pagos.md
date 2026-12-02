@@ -1,6 +1,6 @@
 # Pagos con Mercado Pago
 
-El curso se vende con **Checkout Pro** de Mercado Pago: el alumno toca «Comprar con Mercado Pago», paga en la página de Mercado Pago (tarjeta de crédito o débito, dinero en cuenta, redes de cobranza) y vuelve al sitio con el acceso habilitado. Es un **pago único**: no hay suscripción ni cobros automáticos.
+Cada curso se vende por separado con **Checkout Pro** de Mercado Pago: el alumno toca «Comprar con Mercado Pago» en la página del curso, paga en la página de Mercado Pago (tarjeta de crédito o débito, dinero en cuenta, redes de cobranza) y vuelve al sitio con el acceso a **ese curso** habilitado. Es un **pago único**: no hay suscripción ni cobros automáticos. Comprar un curso no habilita los demás.
 
 ## 1. Crear la aplicación y las credenciales
 
@@ -16,16 +16,19 @@ El curso se vende con **Checkout Pro** de Mercado Pago: el alumno toca «Comprar
 
 > El token es una contraseña: cargalo solo en las variables de entorno del servidor, nunca en el código ni en mensajes.
 
-## 2. Precio y duración del acceso
+## 2. Precio y duración del acceso de cada curso
 
-En **Panel → Ajustes** (solo administradores): nombre del curso, **precio**, **moneda** (pesos uruguayos o dólares) y **días de acceso** (por defecto 90). Los cambios valen para las compras siguientes. Con precio 0 el botón de compra no aparece.
+En **Panel → Cursos → Editar** (solo administradores), cada curso tiene su **precio**, su **moneda** (pesos uruguayos o dólares) y sus **días de acceso** (por defecto 90). Los cambios valen para las compras siguientes: no cambian los pagos ni los accesos que ya existen.
+
+- **Curso gratuito**: marcá la casilla y se cursa con solo crear la cuenta, sin pago y sin vencimiento.
+- **Sin precio** (0 y sin marcar «gratuito»): el curso no se puede comprar; los alumnos ven un botón para escribirles. Sirve mientras se define el precio.
 
 ## 3. Probar antes de vender
 
 1. En el panel de Mercado Pago, **Cuentas de prueba**: creá un usuario *comprador*.
-2. Con las credenciales `TEST-` cargadas, creá una cuenta de alumno en el sitio, tocá **Comprar** e ingresá a Mercado Pago con el comprador de prueba.
+2. Con las credenciales `TEST-` cargadas, creá una cuenta de alumno en el sitio, entrá a un curso, tocá **Comprar** e ingresá a Mercado Pago con el comprador de prueba.
 3. Pagá con una de las tarjetas de prueba de la documentación de Mercado Pago (Checkout Pro → Pruebas). El nombre del titular define el resultado: `APRO` aprueba, `OTHE` rechaza, `CONT` queda pendiente.
-4. Al volver, la página **Pago** confirma con Mercado Pago y habilita el acceso. En **Panel → Pagos** se ve el registro.
+4. Al volver, la página **Pago** confirma con Mercado Pago y habilita el acceso a ese curso. En **Panel → Pagos** se ve el registro con su curso.
 
 ## 4. Pasar a producción
 
@@ -41,22 +44,23 @@ sequenceDiagram
   participant S as Sitio
   participant API as API
   participant MP as Mercado Pago
-  A->>S: Comprar con Mercado Pago
-  S->>API: POST /api/pagos/checkout
-  API->>MP: Crea la preferencia (precio, moneda, external_reference = id del pago)
+  A->>S: Comprar con Mercado Pago (en un curso)
+  S->>API: POST /api/pagos/checkout { curso }
+  API->>MP: Crea la preferencia (precio y moneda del curso, external_reference = id del pago)
   API-->>S: URL de pago
   S->>MP: Redirige
   A->>MP: Paga
   MP-->>API: Webhook (firmado) con el id del pago
   API->>MP: Consulta el pago y valida importe, moneda y referencia
-  API->>API: Si está aprobado: suma los días de acceso (una sola vez)
+  API->>API: Si está aprobado: suma los días de acceso a ese curso (una sola vez)
   MP-->>S: Vuelve a /app/pago
   S->>API: POST /api/pagos/confirmar (por si el webhook todavía no llegó)
   API-->>S: Estado del pago y del acceso
 ```
 
 - **Idempotente**: el acceso se otorga una sola vez por pago, aunque lleguen varias notificaciones o el alumno recargue la página.
-- **Renovación**: si compra antes de que venza, los días se suman a los que le quedan; si ya venció, cuentan desde el día del pago.
+- **Renovación**: si compra el mismo curso antes de que venza, los días se suman a los que le quedan; si ya venció, cuentan desde el día del pago.
+- **Reembolsos**: si el pago se reembolsa en Mercado Pago, se descuentan los días que había dado ese pago en ese curso.
 - **Pagos pendientes** (efectivo en Abitab o Redpagos, transferencias): la página de vuelta muestra «en proceso» y revisa sola durante unos minutos. Cuando Mercado Pago lo aprueba, el webhook habilita el acceso.
 - **Reembolsos y contracargos**: al recibir la notificación, se quitan los días que había dado ese pago.
 - La API nunca recibe datos de tarjetas: todo eso queda en Mercado Pago.

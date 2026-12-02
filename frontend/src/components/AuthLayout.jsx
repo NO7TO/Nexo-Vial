@@ -1,14 +1,18 @@
 import { Icon } from './Icon.jsx';
 import { LogoMark } from './Logo.jsx';
 import { SITE } from '../config/site.js';
-import { useCurso } from '../hooks/useCurso.js';
+import { useCatalogo } from '../hooks/useCatalogo.js';
+import { pluralModulos } from '../lib/format.js';
 import '../styles/auth.css';
 
 export function AuthLayout({ title, subtitle, children, footer }) {
-  const { data } = useCurso();
-  const modulos = data?.modulos?.length;
+  const { data } = useCatalogo();
+  const cursos = data?.cursos ?? [];
+  const modulos = cursos.length === 1 ? cursos[0].modulos : 0;
   const beneficios = [
-    { icon: 'play', texto: modulos ? `${modulos} módulos en video, a tu ritmo` : 'Módulos en video, a tu ritmo' },
+    cursos.length > 1
+      ? { icon: 'graduation', texto: `${cursos.length} cursos online, a tu ritmo` }
+      : { icon: 'play', texto: modulos ? `${pluralModulos(modulos)} en video, a tu ritmo` : 'Módulos en video, a tu ritmo' },
     { icon: 'check', texto: 'Una evaluación al final de cada módulo' },
     { icon: 'devices', texto: 'En computadora, tablet o celular' },
   ];

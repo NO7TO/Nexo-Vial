@@ -909,3 +909,94 @@ a.table__title {
     transform: none;
   }
 }
+
+/* --- Mis cursos --- */
+.course-head__sub + .course-head__sub {
+  margin-top: 8px;
+}
+.my-courses-section + .my-courses-section {
+  margin-top: 36px;
+}
+.my-courses__title {
+  margin: 0 0 14px;
+  font-size: 1.15rem;
+}
+.my-courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+  list-style: none;
+}
+.my-course {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  border-radius: var(--radius);
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.my-course__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.my-course__title {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+.my-course__title a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.my-course__title a:hover {
+  text-decoration: underline;
+}
+.my-course__desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.93rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.my-course__progress {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.my-course__empty {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.my-course__cta {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+/* --- Mi cuenta: cursos comprados --- */
+.access-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  list-style: none;
+}
+.access-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.access-list__title {
+  font-weight: 600;
+}

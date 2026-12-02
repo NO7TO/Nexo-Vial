@@ -1,6 +1,6 @@
 # Nexo Vial · Instituto de Formación Vial
 
-Sitio de **Nexo Vial** y plataforma del curso online **«Capacitación a instructores de escuelas de conducir»**: módulos en video que se habilitan en orden, con una evaluación que hay que aprobar para avanzar, pago con **Mercado Pago**, videos en **Bunny Stream** y un panel para instructores y administradores.
+Sitio de **Nexo Vial** y plataforma de **cursos online** (el primero: **«Capacitación a instructores de escuelas de conducir»**): módulos en video que se habilitan en orden, con una evaluación que hay que aprobar para avanzar, pago por curso con **Mercado Pago**, videos en **Bunny Stream** y un panel para instructores y administradores.
 
 ![Landing](docs/img/landing.webp)
 
@@ -17,22 +17,25 @@ Sitio de **Nexo Vial** y plataforma del curso online **«Capacitación a instruc
 | Área | Implementación |
 | --- | --- |
 | Marca | Logo, colores (azul, celeste, verde agua, blanco) y tipografía Montserrat ([docs/diseno.md](docs/diseno.md)) |
-| Curso por módulos | Un video por módulo. Se habilitan en orden: para pasar al siguiente hay que ver el video (al menos el 90 %) y aprobar la evaluación. El avance del video se valida contra el tiempo real, así que no alcanza con adelantarlo. Un módulo sin preguntas se aprueba al terminar el video |
+| Cursos | Varios cursos, cada uno con su nombre, descripción, dirección (`/cursos/…`), precio, moneda y días de acceso. Se compran por separado (comprar uno no habilita los demás) y también pueden ser gratuitos. Se crean, renombran, ordenan y publican desde **Panel → Cursos**. Con un solo curso la landing lo presenta completo; con varios, muestra el catálogo |
+| Módulos | Cada módulo es de un curso (y se puede mover a otro). Un video por módulo. Se habilitan en orden: para pasar al siguiente hay que ver el video (al menos el 90 %) y aprobar la evaluación. El avance del video se valida contra el tiempo real, así que no alcanza con adelantarlo. Un módulo sin preguntas se aprueba al terminar el video |
 | Evaluaciones | Preguntas de opción múltiple (2 a 6 opciones numeradas, una correcta) corregidas en el servidor. Si no aprueba, solo ve qué preguntas falló; al aprobar ve las respuestas correctas y las explicaciones |
 | Contenido del curso | `backend/src/content/curso.js`: los 11 módulos teóricos con sus preguntas. Se cargan como borradores; desde el panel se sube cada video y se publica |
-| Roles | **Alumno** (cursa), **instructor** (módulos, preguntas, videos y avance de alumnos) y **administrador** (además usuarios, pagos, precio y acceso) |
+| Roles | **Alumno** (cursa), **instructor** (módulos, preguntas, videos y avance de alumnos) y **administrador** (además cursos, usuarios, pagos y accesos) |
 | Videos | [Bunny Stream](docs/videos.md): subida directa desde el panel (reanudable), reproductor con enlaces firmados que vencen y webhook de codificación |
-| Pagos | [Mercado Pago Checkout Pro](docs/pagos.md): pago único que habilita el acceso por N días (por defecto 90), con confirmación por webhook y al volver al sitio. Los reembolsos quitan el acceso |
+| Pagos | [Mercado Pago Checkout Pro](docs/pagos.md): pago único por curso que habilita ese curso por los días que tenga configurados (por defecto 90), con confirmación por webhook y al volver al sitio. Los reembolsos quitan el acceso |
 | Cuentas | Email y contraseña o Google (Passport + PKCE), sesión en cookie httpOnly, exportar y eliminar datos (RGPD) |
-| Tareas automáticas | Cada noche se desactivan los accesos vencidos (y opcionalmente se eliminan las cuentas tras `PURGE_AFTER_DAYS`) |
-| Tests | 134 de backend (Vitest + Supertest + MongoDB) y 21 de frontend (Testing Library) |
+| Tareas automáticas | El acceso a cada curso vence solo en su fecha; cada noche se informa cuántos vencieron (y opcionalmente se eliminan las cuentas inactivas tras `PURGE_AFTER_DAYS`) |
+| Tests | 159 de backend (Vitest + Supertest + MongoDB) y 33 de frontend (Testing Library) |
 
 ## Cómo avanza un alumno
 
 ```mermaid
 flowchart LR
-  R[Crea su cuenta] --> C[Compra con Mercado Pago]
-  C -->|webhook o vuelta al sitio| A[Acceso por 90 días]
+  R[Crea su cuenta] --> K[Elige un curso]
+  K --> C[Lo compra con Mercado Pago]
+  C -->|webhook o vuelta al sitio| A[Acceso a ese curso por sus días]
+  K -->|curso gratuito| A
   A --> V[Mira el video del módulo]
   V -->|90 % visto| E{Evaluación}
   E -->|no aprueba| V2[Ve qué falló y reintenta] --> E
@@ -48,8 +51,8 @@ Requisitos: **Node.js 24 LTS** (mínimo 22.22) y **MongoDB** (Docker o un cluste
 npm install                              # instala también backend/ y frontend/
 cp backend/.env.example backend/.env     # completá JWT_SECRET y MONGODB_URI (en Windows: copy)
 npm run db:up                            # MongoDB local con Docker (o usá Atlas)
-npm run seed                             # módulos de ejemplo con video + usuarios de prueba
-npm run curso:importar                   # los 11 módulos teóricos (en borrador)
+npm run seed                             # primer curso con módulos de ejemplo + usuarios de prueba
+npm run curso:importar                   # los 11 módulos teóricos (en borrador, en el primer curso)
 npm run dev                              # API en :4000 y sitio en :5173
 ```
 
@@ -58,11 +61,11 @@ Usuarios de prueba (contraseña `Demo12345!`):
 | Email | Situación |
 | --- | --- |
 | `alumno@nexovial.local` | Alumna con acceso: módulo 1 aprobado y video del 2 visto |
-| `nuevo@nexovial.local` | Registrado, todavía no compró |
+| `nuevo@nexovial.local` | Registrado, todavía no compró ningún curso |
 | `vence@nexovial.local` | Acceso que vence en 5 días |
 | `expirado@nexovial.local` | Acceso vencido |
 | `instructor@nexovial.local` | Instructor (panel de módulos y alumnos) |
-| `admin@nexovial.local` | Administrador (además usuarios, pagos y ajustes) |
+| `admin@nexovial.local` | Administrador (además cursos, usuarios y pagos) |
 
 Sin claves de Bunny ni de Mercado Pago el sitio funciona igual: se usan los videos de ejemplo y el botón de compra pasa a ser «Escribinos para comprar».
 
@@ -73,10 +76,10 @@ Sin claves de Bunny ni de Mercado Pago el sitio funciona igual: se usan los vide
 | `npm run dev` | API + sitio con recarga automática |
 | `npm test` | Tests de backend y frontend |
 | `npm run build` | Build de producción del sitio (`frontend/dist`) |
-| `npm run seed` | Módulos de ejemplo con videos locales + usuarios de prueba (no usar en producción) |
-| `npm run curso:importar` | Crea los módulos de `backend/src/content/curso.js` que falten (en borrador). Con `npm run curso:importar --prefix backend -- --actualizar` también actualiza títulos y preguntas de los existentes, sin tocar videos ni avance |
+| `npm run seed` | Primer curso con módulos de ejemplo (videos locales) + usuarios de prueba (no usar en producción) |
+| `npm run curso:importar` | Crea los módulos de `backend/src/content/curso.js` que falten (en borrador, en el primer curso; con `-- --curso <dirección>`, en otro). Con `-- --actualizar` también actualiza títulos y preguntas de los existentes, sin tocar videos ni avance |
 | `npm run user:role --prefix backend -- persona@mail.com admin` | Cambia el rol de un usuario (`alumno`, `instructor`, `admin`) |
-| `npm run access:extend --prefix backend -- persona@mail.com 90` | Suma días de acceso (también se hace desde el panel) |
+| `npm run access:extend --prefix backend -- persona@mail.com 90 --curso <dirección>` | Suma días de acceso a un curso (también se hace desde el panel, en la ficha del alumno) |
 | `npm run job:expire --prefix backend` | Ejecuta una vez la tarea de vencimientos |
 | `npm run media:samples --prefix backend` | Regenera los videos de ejemplo (requiere ffmpeg) |
 
@@ -89,16 +92,16 @@ nexovial/
 │   │   ├── app.js              Middlewares, seguridad (CSP) y rutas
 │   │   ├── server.js           Arranque, migraciones, contenido inicial y tarea nocturna
 │   │   ├── content/curso.js    Módulos del curso y sus preguntas
-│   │   ├── models/             User, Modulo, Progreso, Pago, Ajustes
-│   │   ├── routes/             auth, curso, panel, pagos, webhooks, cuenta, streaming
-│   │   ├── services/           Acceso, curso (desbloqueo, avance, corrección), Bunny, Mercado Pago
+│   │   ├── models/             Curso, Acceso (por curso), User, Modulo, Progreso, Pago
+│   │   ├── routes/             auth, cursos y módulos, panel, pagos, webhooks, cuenta, streaming
+│   │   ├── services/           Acceso, cursos, curso (desbloqueo, avance, corrección), migraciones, Bunny, Mercado Pago
 │   │   ├── middleware/         Sesión y roles, validación, rate limit, CSRF, errores
 │   │   └── scripts/            Seed, importar contenido, roles, accesos, videos de ejemplo
 │   ├── media/                  Videos de ejemplo (desarrollo)
 │   └── tests/
 ├── frontend/                   React 19 + Vite
-│   ├── src/pages/              Landing, Mi curso, Módulo, Pago, Mi cuenta, Privacidad
-│   ├── src/pages/panel/        Resumen, Módulos, Editor (video y preguntas), Alumnos, Usuarios, Pagos, Ajustes
+│   ├── src/pages/              Landing, Curso (público), Mis cursos, Curso, Módulo, Pago, Mi cuenta, Privacidad
+│   ├── src/pages/panel/        Resumen, Cursos, Módulos, Editor (video y preguntas), Asignar videos, Alumnos, Usuarios, Pagos
 │   ├── src/components/         Reproductor (Bunny / local), Evaluación, AccessCard, Logo…
 │   └── src/config/site.js      Datos de contacto y legales (completar)
 └── docs/                       Despliegue, videos, pagos, API, Google, diseño, RGPD
@@ -116,6 +119,6 @@ nexovial/
 - [ ] Completar contacto, redes y datos legales en `frontend/src/config/site.js` (hoy tienen valores de ejemplo).
 - [ ] Configurar Bunny Stream y subir los videos desde el panel ([docs/videos.md](docs/videos.md)).
 - [ ] Revisar las preguntas de cada módulo en el panel y publicar los módulos.
-- [ ] Cargar las credenciales de producción de Mercado Pago y definir precio y días en **Panel → Ajustes** ([docs/pagos.md](docs/pagos.md)).
+- [ ] Cargar las credenciales de producción de Mercado Pago y definir el precio y los días de cada curso en **Panel → Cursos** ([docs/pagos.md](docs/pagos.md)).
 - [ ] Poner tu email en `ADMIN_EMAILS` para entrar como administrador.
 - [ ] Revisar la política de privacidad con un profesional ([docs/rgpd.md](docs/rgpd.md)).

@@ -9,10 +9,75 @@ import { Spinner } from '../../components/PageLoader.jsx';
 import { formatDate, formatDateTime, ROL_LABEL } from '../../lib/format.js';
 import { AccesoTag, ConfirmButton, LoadState, MODULO_ESTADO, PanelHead } from './shared.jsx';
 
-/** Acciones de administración sobre un usuario: acceso, rol y estado de la cuenta. */
+/** Acceso a un curso (administradores): sumar días o quitarlo. Para pagos por transferencia, becas o cortesías. */
+function AccesoCurso({ alumno, curso, acceso, onAcceso }) {
+  const [dias, setDias] = useState(String(curso.dias_acceso ?? 90));
+  const [busy, setBusy] = useState(false);
+  const [aviso, setAviso] = useState(null);
+  const [error, setError] = useState(null);
+  const nDias = Number(dias);
+  const diasValidos = Number.isInteger(nDias) && nDias >= 1 && nDias <= 3650;
+
+  const cambiar = async (data, mensaje) => {
+    setBusy(true);
+    setAviso(null);
+    setError(null);
+    try {
+      const { acceso: a } = await api.panel.actualizarUsuario(alumno.id, { acceso: { ...data, curso: curso.id } });
+      onAcceso(a);
+      setAviso(mensaje);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="manage manage--inline">
+      {aviso ? <Alert tone="success">{aviso}</Alert> : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <div className="manage__row">
+        <label className="field__label" htmlFor={`dias-${curso.id}`}>
+          Días de acceso
+        </label>
+        <input
+          id={`dias-${curso.id}`}
+          className="field__input field__input--sm"
+          type="number"
+          min={1}
+          max={3650}
+          value={dias}
+          onChange={(e) => setDias(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          disabled={busy || !diasValidos}
+          onClick={() => cambiar({ accion: 'extender', dias: nDias }, `Sumamos ${nDias} días de acceso a «${curso.titulo}».`)}
+        >
+          {busy ? <Spinner /> : <Icon name="plus" />} Dar acceso
+        </button>
+        {acceso?.tiene_acceso && acceso.motivo === 'acceso_activo' ? (
+          <ConfirmButton
+            className="btn btn--sm btn--ghost btn--danger-ghost"
+            confirmLabel="Sí, quitar el acceso"
+            warning={`Deja de ver «${curso.titulo}» de inmediato. Su avance queda guardado.`}
+            onConfirm={() => cambiar({ accion: 'quitar' }, `Quitamos el acceso a «${curso.titulo}».`)}
+            disabled={busy}
+          >
+            Quitar acceso
+          </ConfirmButton>
+        ) : null}
+      </div>
+      <p className="muted">Si el acceso sigue vigente, los días se suman al vencimiento actual.</p>
+    </div>
+  );
+}
+
+/** Acciones de administración sobre un usuario: rol y estado de la cuenta. */
 function Gestion({ usuario, onUsuario }) {
   const { user } = useAuth();
-  const [dias, setDias] = useState('90');
   const [rol, setRol] = useState(usuario.rol);
   const [busy, setBusy] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -35,9 +100,6 @@ function Gestion({ usuario, onUsuario }) {
     }
   };
 
-  const nDias = Number(dias);
-  const diasValidos = Number.isInteger(nDias) && nDias >= 1 && nDias <= 3650;
-
   return (
     <section className="panel" aria-labelledby="gestion-title">
       <h2 id="gestion-title">Gestión (administrador)</h2>
@@ -45,51 +107,9 @@ function Gestion({ usuario, onUsuario }) {
       {error ? <Alert tone="danger">{error}</Alert> : null}
 
       <div className="manage-grid">
-        {usuario.rol === 'alumno' ? (
-          <div className="manage">
-            <h3>Acceso al curso</h3>
-            <p className="muted">
-              Para casos especiales (pago por transferencia, becas, cortesías). Los días se suman al vencimiento actual si sigue vigente.
-            </p>
-            <div className="manage__row">
-              <label className="field__label" htmlFor="dias">
-                Días
-              </label>
-              <input
-                id="dias"
-                className="field__input field__input--sm"
-                type="number"
-                min={1}
-                max={3650}
-                value={dias}
-                onChange={(e) => setDias(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn btn--primary btn--sm"
-                disabled={busy || !diasValidos}
-                onClick={() => cambiar({ acceso: { accion: 'extender', dias: nDias } }, `Sumamos ${nDias} días de acceso.`)}
-              >
-                {busy ? <Spinner /> : <Icon name="plus" />} Dar acceso
-              </button>
-            </div>
-            {usuario.acceso?.tiene_acceso ? (
-              <ConfirmButton
-                className="btn btn--sm btn--ghost btn--danger-ghost"
-                confirmLabel="Sí, quitar el acceso"
-                warning="El alumno deja de ver los módulos de inmediato. Su avance queda guardado."
-                onConfirm={() => cambiar({ acceso: { accion: 'quitar' } }, 'Quitamos el acceso.')}
-                disabled={busy}
-              >
-                Quitar acceso
-              </ConfirmButton>
-            ) : null}
-          </div>
-        ) : null}
-
         <div className="manage">
           <h3>Rol</h3>
-          <p className="muted">Instructores: gestionan módulos y ven el avance. Administradores: además usuarios, pagos y precio.</p>
+          <p className="muted">Instructores: gestionan módulos y ven el avance. Administradores: además cursos, usuarios y pagos.</p>
           <div className="manage__row">
             <label className="sr-only" htmlFor="rol">
               Rol
@@ -121,12 +141,12 @@ function Gestion({ usuario, onUsuario }) {
 
         <div className="manage">
           <h3>Cuenta</h3>
-          <p className="muted">{usuario.activo ? 'La cuenta está activa.' : 'La cuenta está desactivada: no puede ver el curso.'}</p>
+          <p className="muted">{usuario.activo ? 'La cuenta está activa.' : 'La cuenta está desactivada: no puede ver ningún curso.'}</p>
           {usuario.activo ? (
             <ConfirmButton
               className="btn btn--sm btn--ghost btn--danger-ghost"
               confirmLabel="Sí, desactivar"
-              warning="No va a poder ver el curso hasta que la reactives."
+              warning="No va a poder ver ningún curso hasta que la reactives."
               onConfirm={() => cambiar({ activo: false }, 'Desactivamos la cuenta.')}
               disabled={busy || propio}
             >
@@ -148,6 +168,85 @@ function Gestion({ usuario, onUsuario }) {
   );
 }
 
+function TablaModulos({ modulos }) {
+  if (modulos.length === 0) return <p className="muted">Este curso todavía no tiene módulos publicados.</p>;
+  return (
+    <div className="table-wrap">
+      <table className="table table--panel">
+        <thead>
+          <tr>
+            <th scope="col">Módulo</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Video</th>
+            <th scope="col">Intentos</th>
+            <th scope="col">Último resultado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {modulos.map((m) => {
+            const e = MODULO_ESTADO[m.estado] ?? MODULO_ESTADO.disponible;
+            const ultimo = m.intentos[0];
+            return (
+              <tr key={m.id}>
+                <td>
+                  <span className="table__title">
+                    {m.orden}. {m.titulo}
+                  </span>
+                  {m.progreso.aprobado_en ? <small className="table__sub">Aprobado el {formatDate(m.progreso.aprobado_en)}</small> : null}
+                </td>
+                <td>
+                  <span className={`tag ${e.tag}`}>{e.label}</span>
+                </td>
+                <td>{m.progreso.video_visto ? 'Visto' : m.progreso.posicion_max ? 'A medias' : '—'}</td>
+                <td>{m.intentos.length || '—'}</td>
+                <td>
+                  {ultimo ? (
+                    <span title={formatDateTime(ultimo.fecha)}>
+                      {ultimo.aciertos}/{ultimo.total}
+                      {ultimo.aprobado ? ' · aprobó' : ''}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Acceso y avance del alumno en un curso. */
+function CursoDelAlumno({ item, alumno, gestionar, onAcceso }) {
+  const { curso, acceso, modulos } = item;
+  const aprobados = modulos.filter((m) => m.estado === 'aprobado').length;
+  const conActividad = aprobados > 0 || modulos.some((m) => m.progreso.posicion_max || m.intentos.length);
+  return (
+    <section className="panel student-course" aria-labelledby={`curso-${curso.id}`}>
+      <div className="student-course__head">
+        <h2 id={`curso-${curso.id}`}>{curso.titulo}</h2>
+        <AccesoTag acceso={acceso} />
+        {!curso.publicado ? <span className="tag tag--muted">Curso en borrador</span> : null}
+      </div>
+      <p className="muted">
+        {aprobados} de {modulos.length} módulos aprobados
+        {acceso?.fecha_expiracion && alumno.rol === 'alumno'
+          ? ` · ${acceso.tiene_acceso ? 'vence' : 'venció'} el ${formatDate(acceso.fecha_expiracion)}`
+          : ''}
+      </p>
+      {gestionar && alumno.rol === 'alumno' && !curso.gratis ? (
+        <AccesoCurso alumno={alumno} curso={curso} acceso={acceso} onAcceso={onAcceso} />
+      ) : null}
+      <details className="student-course__modules" open={conActividad}>
+        <summary>Avance por módulo</summary>
+        <TablaModulos modulos={modulos} />
+      </details>
+    </section>
+  );
+}
+
 export default function Alumno() {
   const { id } = useParams();
   const { isAdmin } = useAuth();
@@ -155,8 +254,10 @@ export default function Alumno() {
   const loading = LoadState({ state, label: 'Cargando la ficha…' });
   if (loading) return loading;
 
-  const { alumno, modulos } = state.data;
-  const aprobados = modulos.filter((m) => m.estado === 'aprobado').length;
+  const { alumno, cursos } = state.data;
+  const conAcceso = cursos.filter((c) => c.acceso?.motivo === 'acceso_activo').length;
+  const actualizarAcceso = (cursoId) => (acceso) =>
+    state.setData((d) => ({ ...d, cursos: d.cursos.map((c) => (c.curso.id === cursoId ? { ...c, acceso } : c)) }));
 
   return (
     <>
@@ -176,20 +277,15 @@ export default function Alumno() {
         </h2>
         <dl className="facts">
           <div>
-            <dt>Acceso</dt>
-            <dd>
-              <AccesoTag acceso={alumno.acceso} />
-              {alumno.fecha_expiracion && alumno.rol === 'alumno' ? (
-                <small className="table__sub">Vence el {formatDate(alumno.fecha_expiracion)}</small>
-              ) : null}
-            </dd>
+            <dt>Cuenta</dt>
+            <dd>{alumno.activo ? 'Activa' : <span className="tag tag--muted">Desactivada</span>}</dd>
           </div>
-          <div>
-            <dt>Avance</dt>
-            <dd>
-              {aprobados} de {modulos.length} módulos aprobados
-            </dd>
-          </div>
+          {alumno.rol === 'alumno' ? (
+            <div>
+              <dt>Cursos con acceso vigente</dt>
+              <dd>{conAcceso}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Cuenta creada</dt>
             <dd>{formatDate(alumno.creado_en)}</dd>
@@ -203,59 +299,10 @@ export default function Alumno() {
 
       {isAdmin ? <Gestion usuario={alumno} onUsuario={(u) => state.setData((d) => ({ ...d, alumno: u }))} /> : null}
 
-      <section className="panel" aria-labelledby="avance-title">
-        <h2 id="avance-title">Avance por módulo</h2>
-        {modulos.length === 0 ? (
-          <p className="muted">No hay módulos publicados.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table table--panel">
-              <thead>
-                <tr>
-                  <th scope="col">Módulo</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Video</th>
-                  <th scope="col">Intentos</th>
-                  <th scope="col">Último resultado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {modulos.map((m) => {
-                  const e = MODULO_ESTADO[m.estado] ?? MODULO_ESTADO.disponible;
-                  const ultimo = m.intentos[0];
-                  return (
-                    <tr key={m.id}>
-                      <td>
-                        <span className="table__title">
-                          {m.orden}. {m.titulo}
-                        </span>
-                        {m.progreso.aprobado_en ? (
-                          <small className="table__sub">Aprobado el {formatDate(m.progreso.aprobado_en)}</small>
-                        ) : null}
-                      </td>
-                      <td>
-                        <span className={`tag ${e.tag}`}>{e.label}</span>
-                      </td>
-                      <td>{m.progreso.video_visto ? 'Visto' : m.progreso.posicion_max ? 'A medias' : '—'}</td>
-                      <td>{m.intentos.length || '—'}</td>
-                      <td>
-                        {ultimo ? (
-                          <span title={formatDateTime(ultimo.fecha)}>
-                            {ultimo.aciertos}/{ultimo.total}
-                            {ultimo.aprobado ? ' · aprobó' : ''}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {cursos.length === 0 ? <Alert tone="info">Todavía no hay cursos publicados.</Alert> : null}
+      {cursos.map((c) => (
+        <CursoDelAlumno key={c.curso.id} item={c} alumno={alumno} gestionar={isAdmin} onAcceso={actualizarAcceso(c.curso.id)} />
+      ))}
     </>
   );
 }

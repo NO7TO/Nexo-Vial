@@ -4,7 +4,7 @@ export function notFound(req, _res, next) {
   next(new HttpError(404, `No existe la ruta ${req.method} ${req.baseUrl}${req.path}`, { code: 'ruta_inexistente' }));
 }
 
-/** Respuesta de error uniforme: { error: { code, message, campos? } } */
+/** Respuesta de error uniforme: { error: { code, message, campos?, ...extra } } */
 export function errorHandler({ logger, isProduction }) {
   // eslint-disable-next-line no-unused-vars
   return (err, req, res, _next) => {
@@ -43,8 +43,9 @@ export function errorHandler({ logger, isProduction }) {
     }
 
     if (res.headersSent) return res.end();
+    const extra = err instanceof HttpError && err.extra ? err.extra : {};
     return res.status(status).json({
-      error: { code: code ?? defaultCode(status), message, ...(details ? { campos: details } : {}) },
+      error: { ...extra, code: code ?? defaultCode(status), message, ...(details ? { campos: details } : {}) },
     });
   };
 }

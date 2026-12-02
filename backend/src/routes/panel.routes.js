@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { Modulo, Progreso, Pago, User, ROLES, faltantesParaPublicar, videoListo } from '../models/index.js';
+import { Acceso, Curso, Modulo, Progreso, Pago, User, ROLES, faltantesParaPublicar, videoListo } from '../models/index.js';
 import { requireRole } from '../middleware/auth.js';
 import { validate, validateObjectId } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
-import { addDays, DAY_MS } from '../utils/dates.js';
-import { checkUserAccess } from '../services/access.service.js';
-import { getSettings, updateSettings } from '../services/settings.service.js';
+import { addDays } from '../utils/dates.js';
+import { checkCourseAccess } from '../services/access.service.js';
+import { accesosDe, findCurso, quitarAcceso, serializeCurso, slugLibre, sumarDias } from '../services/cursos.service.js';
 import { bunnyStatusToEstado } from '../services/bunny.service.js';
 import { ordenarVideos, proponerAsignacion } from '../services/bunny-match.js';
 import { serializePago } from '../services/payment.service.js';
@@ -36,6 +36,7 @@ const preguntaInput = z.object({
 const titulo = z.string().trim().min(3, 'El título necesita al menos 3 caracteres.').max(140, 'El título es demasiado largo.');
 
 const moduloCreate = z.object({
+  curso: objectId,
   titulo,
   descripcion: z.string().trim().max(2000).optional().default(''),
   seccion: z.string().trim().max(80).optional().default(''),
@@ -48,15 +49,20 @@ const moduloPatch = z.object({
   minimo_aprobacion: z.coerce.number().int().min(1).max(100).optional(),
   preguntas: z.array(preguntaInput).max(50, 'Máximo 50 preguntas por módulo.').optional(),
   publicado: z.boolean().optional(),
+  // Mover el módulo a otro curso (queda al final de ese curso).
+  curso: objectId.optional(),
 });
 
-const ordenSchema = z.object({ ids: z.array(objectId).min(1).max(500) });
+const ordenSchema = z.object({ curso: objectId, ids: z.array(objectId).min(1).max(500) });
+const ordenCursosSchema = z.object({ ids: z.array(objectId).min(1).max(200) });
+const publicarListosSchema = z.object({ curso: objectId.optional() });
 const bunnyId = z
   .string()
   .trim()
   .regex(/^[a-f0-9-]{36}$/i, 'Identificador de video de Bunny inválido.');
 const asignarVideoSchema = z.object({ bunny_id: bunnyId });
 const asignacionSchema = z.object({
+  curso: objectId,
   asignaciones: z
     .array(
       z.discriminatedUnion('accion', [
@@ -74,18 +80,37 @@ const usuarioPatch = z.object({
   activo: z.boolean().optional(),
   acceso: z
     .discriminatedUnion('accion', [
-      z.object({ accion: z.literal('extender'), dias: z.coerce.number().int().min(1).max(3650) }),
-      z.object({ accion: z.literal('quitar') }),
+      z.object({ accion: z.literal('extender'), curso: objectId, dias: z.coerce.number().int().min(1).max(3650) }),
+      z.object({ accion: z.literal('quitar'), curso: objectId }),
     ])
     .optional(),
 });
 
-const ajustesSchema = z.object({
-  titulo: z.string().trim().min(3).max(120).optional(),
-  precio: z.coerce.number().min(0).max(100_000_000).optional(),
-  moneda: z.enum(['UYU', 'USD']).optional(),
-  dias_acceso: z.coerce.number().int().min(1).max(3650).optional(),
+const cursoCampos = {
+  titulo,
+  descripcion: z.string().trim().max(2000, 'La descripción es demasiado larga.'),
+  gratis: z.boolean(),
+  precio: z.coerce.number().min(0, 'El precio no puede ser negativo.').max(100_000_000),
+  moneda: z.enum(['UYU', 'USD']),
+  dias_acceso: z.coerce.number().int().min(1, 'Mínimo 1 día.').max(3650, 'Máximo 3650 días.'),
+  publicado: z.boolean(),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'La dirección necesita al menos 3 caracteres.')
+    .max(60)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Usá solo letras sin tildes, números y guiones.'),
+};
+const cursoCreate = z.object({
+  titulo,
+  descripcion: cursoCampos.descripcion.optional().default(''),
+  gratis: cursoCampos.gratis.optional().default(false),
+  precio: cursoCampos.precio.optional().default(0),
+  moneda: cursoCampos.moneda.optional().default('UYU'),
+  dias_acceso: cursoCampos.dias_acceso.optional().default(90),
 });
+const cursoPatch = z.object(Object.fromEntries(Object.entries(cursoCampos).map(([k, v]) => [k, v.optional()])));
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const notFound = () => new HttpError(404, 'No encontramos ese módulo.', { code: 'modulo_no_encontrado' });
@@ -114,6 +139,7 @@ export function serializeModuloPanel(m, ctx) {
       opciones: p.opciones.map((o) => ({ id: String(o._id), texto: o.texto, correcta: Boolean(o.correcta) })),
     })),
     faltantes: faltantesParaPublicar(m),
+    curso: m.curso ? String(m.curso) : null,
     actualizado_en: m.actualizado_en,
   };
 }
@@ -125,11 +151,9 @@ function serializeUsuario(u, extra = {}) {
     email: u.email,
     rol: u.rol,
     activo: u.activo,
-    fecha_expiracion: u.fecha_expiracion,
     proveedores: u.proveedores,
     ultimo_login: u.ultimo_login,
     creado_en: u.creado_en,
-    acceso: checkUserAccess(u),
     ...extra,
   };
 }
@@ -148,10 +172,34 @@ function toPreguntas(input) {
   }));
 }
 
-async function renumerarModulos() {
-  const modulos = await Modulo.find({}, { _id: 1, orden: 1 }).sort({ orden: 1, creado_en: 1 }).lean();
+/** Deja los módulos de un curso numerados 1, 2, 3… sin huecos. */
+async function renumerarModulos(cursoId) {
+  const modulos = await Modulo.find({ curso: cursoId }, { _id: 1, orden: 1 }).sort({ orden: 1, creado_en: 1 }).lean();
   await Promise.all(modulos.map((m, i) => (m.orden === i + 1 ? null : Modulo.updateOne({ _id: m._id }, { $set: { orden: i + 1 } }))));
 }
+
+async function renumerarCursos() {
+  const cursos = await Curso.find({}, { _id: 1, orden: 1 }).sort({ orden: 1, creado_en: 1 }).lean();
+  await Promise.all(cursos.map((c, i) => (c.orden === i + 1 ? null : Curso.updateOne({ _id: c._id }, { $set: { orden: i + 1 } }))));
+}
+
+const ultimoOrden = async (cursoId) => (await Modulo.findOne({ curso: cursoId }, { orden: 1 }).sort({ orden: -1 }).lean())?.orden ?? 0;
+
+/** Curso elegido en el panel (?curso=id) o, si no se indica, el primero (null si no hay cursos y es opcional). */
+async function cursoDelPanel(id, { opcional = false } = {}) {
+  if (id) return findCurso(String(id));
+  const primero = await Curso.findOne({}).sort({ orden: 1, creado_en: 1 });
+  if (!primero && !opcional) throw new HttpError(404, 'Todavía no hay cursos. Creá uno en Panel → Cursos.', { code: 'sin_cursos' });
+  return primero;
+}
+
+const listaCursos = async () =>
+  (await Curso.find({}).sort({ orden: 1, creado_en: 1 }).lean()).map((c) => ({
+    id: String(c._id),
+    slug: c.slug,
+    titulo: c.titulo,
+    publicado: c.publicado,
+  }));
 
 export function createPanelRouter({ config, storage, bunny, logger }) {
   const router = Router();
@@ -164,14 +212,24 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
   // --- Resumen ---
   router.get('/resumen', async (req, res) => {
     const now = new Date();
-    const [modulos, publicados, alumnos, conAcceso, aprobaciones] = await Promise.all([
+    const [cursos, cursosPublicados, modulos, publicados, alumnos, accesosVigentes, aprobaciones] = await Promise.all([
+      Curso.countDocuments({}),
+      Curso.countDocuments({ publicado: true }),
       Modulo.countDocuments({}),
       Modulo.countDocuments({ publicado: true }),
       User.countDocuments({ rol: 'alumno' }),
-      User.countDocuments({ rol: 'alumno', activo: true, fecha_expiracion: { $gt: now } }),
+      Acceso.countDocuments({ fecha_expiracion: { $gt: now } }),
       Progreso.countDocuments({ aprobado_en: { $gte: addDays(now, -30) } }),
     ]);
-    const resumen = { modulos, publicados, alumnos, con_acceso: conAcceso, aprobaciones_30_dias: aprobaciones };
+    const resumen = {
+      cursos,
+      cursos_publicados: cursosPublicados,
+      modulos,
+      publicados,
+      alumnos,
+      accesos_vigentes: accesosVigentes,
+      aprobaciones_30_dias: aprobaciones,
+    };
     if (req.user.rol === 'admin') {
       const pagos = await Pago.find({ estado: 'aprobado', creado_en: { $gte: addDays(now, -30) } }, { monto: 1, moneda: 1 }).lean();
       const ingresos = {};
@@ -184,48 +242,172 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     });
   });
 
-  // --- Módulos ---
+  // --- Cursos ---
+  router.get('/cursos', async (req, res) => {
+    const now = new Date();
+    const cursos = await Curso.find({}).sort({ orden: 1, creado_en: 1 }).lean();
+    const ids = cursos.map((c) => c._id);
+    const [modulos, accesos] = await Promise.all([
+      Modulo.find({ curso: { $in: ids } }, { curso: 1, publicado: 1 }).lean(),
+      Acceso.find({ curso: { $in: ids }, fecha_expiracion: { $gt: now } }, { curso: 1 }).lean(),
+    ]);
+    const cuenta = (lista, filtro = () => true) => {
+      const m = new Map();
+      for (const x of lista) if (filtro(x)) m.set(String(x.curso), (m.get(String(x.curso)) ?? 0) + 1);
+      return m;
+    };
+    const total = cuenta(modulos);
+    const pub = cuenta(modulos, (m) => m.publicado);
+    const vigentes = cuenta(accesos);
+    res.json({
+      cursos: cursos.map((c) =>
+        serializeCurso(c, {
+          modulos: total.get(String(c._id)) ?? 0,
+          modulos_publicados: pub.get(String(c._id)) ?? 0,
+          accesos_vigentes: vigentes.get(String(c._id)) ?? 0,
+        }),
+      ),
+      mercadopago: { habilitado: config.mercadopago.enabled, prueba: config.mercadopago.testMode },
+    });
+  });
+
+  router.post('/cursos', admin, validate(cursoCreate), async (req, res) => {
+    const ultimo = await Curso.findOne({}, { orden: 1 }).sort({ orden: -1 }).lean();
+    const curso = await Curso.create({
+      ...req.valid.body,
+      slug: await slugLibre(req.valid.body.titulo),
+      orden: (ultimo?.orden ?? 0) + 1,
+      publicado: false,
+    });
+    logger.info('Curso creado', { cursoId: curso.id, por: req.user.id });
+    res.status(201).json({ curso: serializeCurso(curso) });
+  });
+
+  router.post('/cursos/orden', admin, validate(ordenCursosSchema), async (req, res) => {
+    const { ids } = req.valid.body;
+    const total = await Curso.countDocuments({});
+    const encontrados = await Curso.countDocuments({ _id: { $in: ids } });
+    if (encontrados !== ids.length || total !== ids.length || new Set(ids).size !== ids.length) {
+      throw new HttpError(400, 'La lista de cursos no es válida. Recargá la página e intentá de nuevo.', { code: 'orden_invalido' });
+    }
+    await Promise.all(ids.map((id, i) => Curso.updateOne({ _id: id }, { $set: { orden: i + 1 } })));
+    const cursos = await Curso.find({}).sort({ orden: 1 }).lean();
+    res.json({ cursos: cursos.map((c) => serializeCurso(c)) });
+  });
+
+  router.get('/cursos/:id', validateObjectId(), async (req, res) => {
+    const curso = await findCurso(req.params.id);
+    const [modulos, publicados, accesosVigentes, pagos] = await Promise.all([
+      Modulo.countDocuments({ curso: curso._id }),
+      Modulo.countDocuments({ curso: curso._id, publicado: true }),
+      Acceso.countDocuments({ curso: curso._id, fecha_expiracion: { $gt: new Date() } }),
+      Pago.countDocuments({ curso: curso._id }),
+    ]);
+    res.json({
+      curso: serializeCurso(curso, { modulos, modulos_publicados: publicados, accesos_vigentes: accesosVigentes, pagos }),
+      mercadopago: { habilitado: config.mercadopago.enabled, prueba: config.mercadopago.testMode },
+    });
+  });
+
+  router.patch('/cursos/:id', admin, validateObjectId(), validate(cursoPatch), async (req, res) => {
+    const curso = await findCurso(req.params.id);
+    const { slug, ...campos } = req.valid.body;
+    if (slug && slug !== curso.slug) {
+      const libre = await slugLibre(slug, { excepto: curso._id });
+      if (libre !== slug) {
+        throw new HttpError(409, 'Esa dirección ya la usa otro curso. Probá con otra.', {
+          code: 'slug_en_uso',
+          details: { slug: ['Esa dirección ya la usa otro curso.'] },
+        });
+      }
+      curso.slug = slug;
+    }
+    Object.assign(curso, campos);
+    await curso.save();
+    logger.info('Curso actualizado', { cursoId: curso.id, por: req.user.id, cambios: Object.keys(req.valid.body) });
+    res.json({ curso: serializeCurso(curso) });
+  });
+
+  router.delete('/cursos/:id', admin, validateObjectId(), async (req, res) => {
+    const curso = await findCurso(req.params.id);
+    if (await Modulo.exists({ curso: curso._id })) {
+      throw new HttpError(409, 'El curso todavía tiene módulos: movelos a otro curso o eliminalos primero.', { code: 'curso_con_modulos' });
+    }
+    if ((await Acceso.exists({ curso: curso._id })) || (await Pago.exists({ curso: curso._id }))) {
+      throw new HttpError(409, 'El curso tiene alumnos o pagos: pasalo a borrador en lugar de eliminarlo.', { code: 'curso_con_alumnos' });
+    }
+    await curso.deleteOne();
+    await renumerarCursos();
+    logger.info('Curso eliminado', { cursoId: curso.id, por: req.user.id });
+    res.status(204).end();
+  });
+
+  // --- Módulos (de un curso) ---
   router.get('/modulos', async (req, res) => {
-    const modulos = await Modulo.find({}).sort({ orden: 1, creado_en: 1 }).lean();
-    const aprobados = await Progreso.find({ aprobado_en: { $ne: null } }, { modulo: 1 }).lean();
+    const curso = await cursoDelPanel(req.query.curso, { opcional: true });
+    if (!curso) return res.json({ curso: null, cursos: [], modulos: [], bunny_habilitado: bunny.enabled });
+    const modulos = await Modulo.find({ curso: curso._id }).sort({ orden: 1, creado_en: 1 }).lean();
+    const aprobados = await Progreso.find({ modulo: { $in: modulos.map((m) => m._id) }, aprobado_en: { $ne: null } }, { modulo: 1 }).lean();
     const porModulo = new Map();
     for (const p of aprobados) porModulo.set(String(p.modulo), (porModulo.get(String(p.modulo)) ?? 0) + 1);
     res.json({
+      curso: serializeCurso(curso),
+      cursos: await listaCursos(),
       modulos: modulos.map((m) => ({ ...serializeModuloPanel(m, ctx(req)), aprobados: porModulo.get(String(m._id)) ?? 0 })),
       bunny_habilitado: bunny.enabled,
     });
   });
 
   router.post('/modulos', validate(moduloCreate), async (req, res) => {
-    const ultimo = await Modulo.findOne({}, { orden: 1 }).sort({ orden: -1 }).lean();
-    const modulo = await Modulo.create({ ...req.valid.body, orden: (ultimo?.orden ?? 0) + 1, publicado: false });
-    logger.info('Módulo creado', { moduloId: modulo.id, por: req.user.id });
+    const { curso: cursoId, ...datos } = req.valid.body;
+    const curso = await findCurso(cursoId);
+    const modulo = await Modulo.create({ ...datos, curso: curso._id, orden: (await ultimoOrden(curso._id)) + 1, publicado: false });
+    logger.info('Módulo creado', { moduloId: modulo.id, cursoId: curso.id, por: req.user.id });
     res.status(201).json({ modulo: serializeModuloPanel(modulo.toObject(), ctx(req)) });
   });
 
   router.post('/modulos/orden', validate(ordenSchema), async (req, res) => {
-    const { ids } = req.valid.body;
-    // Hay que mandar todos los módulos, cada uno una sola vez.
-    const [encontrados, total] = await Promise.all([Modulo.countDocuments({ _id: { $in: ids } }), Modulo.countDocuments({})]);
+    const { curso: cursoId, ids } = req.valid.body;
+    // Hay que mandar todos los módulos del curso, cada uno una sola vez.
+    const [encontrados, total] = await Promise.all([
+      Modulo.countDocuments({ _id: { $in: ids }, curso: cursoId }),
+      Modulo.countDocuments({ curso: cursoId }),
+    ]);
     if (encontrados !== ids.length || total !== ids.length || new Set(ids).size !== ids.length) {
       throw new HttpError(400, 'La lista de módulos no es válida. Recargá la página e intentá de nuevo.', { code: 'orden_invalido' });
     }
     await Promise.all(ids.map((id, i) => Modulo.updateOne({ _id: id }, { $set: { orden: i + 1 } })));
-    await renumerarModulos();
-    const modulos = await Modulo.find({}).sort({ orden: 1, creado_en: 1 }).lean();
+    await renumerarModulos(cursoId);
+    const modulos = await Modulo.find({ curso: cursoId }).sort({ orden: 1, creado_en: 1 }).lean();
     res.json({ modulos: modulos.map((m) => serializeModuloPanel(m, ctx(req))) });
+  });
+
+  // Publica de una vez todos los borradores (de un curso o de todos) que ya tienen el video listo.
+  router.post('/modulos/publicar-listos', validate(publicarListosSchema), async (req, res) => {
+    const filtro = { publicado: false };
+    if (req.valid.body.curso) filtro.curso = req.valid.body.curso;
+    const borradores = await Modulo.find(filtro).sort({ orden: 1 });
+    let publicados = 0;
+    for (const m of borradores) {
+      if (faltantesParaPublicar(m).length) continue;
+      m.publicado = true;
+      await m.save();
+      publicados += 1;
+    }
+    logger.info('Módulos publicados en lote', { publicados, por: req.user.id });
+    res.json({ publicados });
   });
 
   router.get('/modulos/:id', validateObjectId(), async (req, res) => {
     const modulo = await Modulo.findById(req.params.id).lean();
     if (!modulo) throw notFound();
-    res.json({ modulo: serializeModuloPanel(modulo, ctx(req)), bunny_habilitado: bunny.enabled });
+    res.json({ modulo: serializeModuloPanel(modulo, ctx(req)), cursos: await listaCursos(), bunny_habilitado: bunny.enabled });
   });
 
   router.patch('/modulos/:id', validateObjectId(), validate(moduloPatch), async (req, res) => {
     const modulo = await Modulo.findById(req.params.id);
     if (!modulo) throw notFound();
-    const { preguntas, ...campos } = req.valid.body;
+    const { preguntas, curso: destinoId, ...campos } = req.valid.body;
     Object.assign(modulo, campos);
     if (preguntas) modulo.preguntas = toPreguntas(preguntas);
     if (modulo.publicado) {
@@ -237,7 +419,19 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
         });
       }
     }
+    // Mover a otro curso: queda al final del curso nuevo y el anterior se renumera.
+    let origen = null;
+    if (destinoId && String(destinoId) !== String(modulo.curso)) {
+      const destino = await findCurso(destinoId);
+      origen = modulo.curso;
+      modulo.curso = destino._id;
+      modulo.orden = (await ultimoOrden(destino._id)) + 1;
+    }
     await modulo.save();
+    if (origen) {
+      await renumerarModulos(origen);
+      logger.info('Módulo movido de curso', { moduloId: modulo.id, de: String(origen), a: String(modulo.curso), por: req.user.id });
+    }
     res.json({ modulo: serializeModuloPanel(modulo.toObject(), ctx(req)) });
   });
 
@@ -245,7 +439,7 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     const modulo = await Modulo.findByIdAndDelete(req.params.id);
     if (!modulo) throw notFound();
     await Progreso.deleteMany({ modulo: modulo._id });
-    await renumerarModulos();
+    await renumerarModulos(modulo.curso);
     logger.info('Módulo eliminado', { moduloId: modulo.id, por: req.user.id });
     res.status(204).end();
   });
@@ -310,9 +504,21 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
     const data = await bunny.listVideos({ page, search });
     const usados = await Modulo.find(
       { 'video.bunny_id': { $in: (data?.items ?? []).map((v) => v.guid) } },
-      { 'video.bunny_id': 1, orden: 1, titulo: 1 },
-    ).lean();
-    const porVideo = new Map(usados.map((m) => [m.video.bunny_id, { id: String(m._id), orden: m.orden, titulo: m.titulo }]));
+      { 'video.bunny_id': 1, orden: 1, titulo: 1, curso: 1 },
+    )
+      .populate('curso', 'titulo')
+      .lean();
+    const porVideo = new Map(
+      usados.map((m) => [
+        m.video.bunny_id,
+        {
+          id: String(m._id),
+          orden: m.orden,
+          titulo: m.titulo,
+          curso: m.curso ? { id: String(m.curso._id), titulo: m.curso.titulo } : null,
+        },
+      ]),
+    );
     res.json({
       total: data?.totalItems ?? 0,
       pagina: page,
@@ -331,9 +537,21 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
   // --- Asignación de toda la biblioteca de Bunny a los módulos (de una vez) ---
   const sinVideo = () => ({ proveedor: 'ninguno', bunny_id: null, fuentes: [], estado: 'sin_video', duracion_segundos: 0, miniatura: '' });
 
+  // La propuesta se arma contra los módulos del curso elegido; los videos que ya están en otro curso
+  // se dejan donde están (salvo que el admin los elija a mano).
   router.get('/bunny/asignacion', async (req, res) => {
-    const [items, modulos] = await Promise.all([bunny.listAllVideos(), Modulo.find({}).sort({ orden: 1, creado_en: 1 }).lean()]);
-    const porVideo = new Map(modulos.filter((m) => m.video?.proveedor === 'bunny' && m.video.bunny_id).map((m) => [m.video.bunny_id, m]));
+    const curso = await cursoDelPanel(req.query.curso);
+    const [items, todos, cursos] = await Promise.all([
+      bunny.listAllVideos(),
+      Modulo.find(
+        { 'video.proveedor': 'bunny', 'video.bunny_id': { $ne: null } },
+        { curso: 1, orden: 1, titulo: 1, 'video.bunny_id': 1 },
+      ).lean(),
+      Curso.find({}, { titulo: 1 }).lean(),
+    ]);
+    const titulosCurso = new Map(cursos.map((c) => [String(c._id), c.titulo]));
+    const porVideo = new Map(todos.map((m) => [m.video.bunny_id, m]));
+    const delCurso = await Modulo.find({ curso: curso._id }).sort({ orden: 1, creado_en: 1 }).lean();
     const videos = ordenarVideos(
       items.map((v) => {
         const m = porVideo.get(v.guid);
@@ -343,11 +561,19 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
           duracion_segundos: Math.round(Number(v.length) || 0),
           estado: bunnyStatusToEstado(v),
           miniatura_url: bunny.thumbnailUrl(v),
-          modulo: m ? { id: String(m._id), orden: m.orden, titulo: m.titulo } : null,
+          modulo: m
+            ? {
+                id: String(m._id),
+                orden: m.orden,
+                titulo: m.titulo,
+                curso: { id: String(m.curso), titulo: titulosCurso.get(String(m.curso)) ?? '' },
+                en_este_curso: String(m.curso) === String(curso._id),
+              }
+            : null,
         };
       }),
     );
-    const lista = modulos.map((m) => ({
+    const lista = delCurso.map((m) => ({
       id: String(m._id),
       orden: m.orden,
       titulo: m.titulo,
@@ -355,11 +581,23 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
       preguntas: m.preguntas?.length ?? 0,
       video: { proveedor: m.video?.proveedor ?? 'ninguno', bunny_id: m.video?.bunny_id ?? null, estado: m.video?.estado ?? 'sin_video' },
     }));
-    res.json({ videos, modulos: lista, propuesta: proponerAsignacion(videos, lista) });
+    // Los videos de otros cursos no se proponen para este (quedan en «No asignar»).
+    const deOtros = videos.filter((v) => v.modulo && !v.modulo.en_este_curso);
+    const propios = videos.filter((v) => !v.modulo || v.modulo.en_este_curso);
+    const propuesta = new Map(proponerAsignacion(propios, lista).map((p) => [p.bunny_id, p]));
+    for (const v of deOtros) propuesta.set(v.bunny_id, { bunny_id: v.bunny_id, accion: 'ninguna', motivo: 'otro_curso' });
+    res.json({
+      curso: serializeCurso(curso),
+      cursos: await listaCursos(),
+      videos,
+      modulos: lista,
+      propuesta: videos.map((v) => propuesta.get(v.bunny_id)),
+    });
   });
 
   router.post('/bunny/asignacion', validate(asignacionSchema), async (req, res) => {
-    const { asignaciones } = req.valid.body;
+    const { curso: cursoId, asignaciones } = req.valid.body;
+    const curso = await findCurso(cursoId);
     // Primero se valida todo; recién después se escribe (nada queda a medias por un dato inválido).
     const videosPedidos = asignaciones.map((a) => a.bunny_id.toLowerCase());
     const modulosPedidos = asignaciones.filter((a) => a.accion === 'asignar').map((a) => a.modulo_id);
@@ -373,12 +611,11 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
         code: 'bunny_video_no_encontrado',
       });
     }
-    const destinos = await Modulo.find({ _id: { $in: modulosPedidos } });
+    const destinos = await Modulo.find({ _id: { $in: modulosPedidos }, curso: curso._id });
     if (destinos.length !== modulosPedidos.length) throw notFound();
     const porId = new Map(destinos.map((m) => [m.id, m]));
 
-    const ultimo = await Modulo.findOne({}, { orden: 1 }).sort({ orden: -1 }).lean();
-    let orden = ultimo?.orden ?? 0;
+    let orden = await ultimoOrden(curso._id);
     const resultado = { asignados: 0, creados: 0, omitidos: 0 };
     for (const a of asignaciones) {
       if (a.accion === 'ninguna') {
@@ -389,7 +626,7 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
       let modulo;
       if (a.accion === 'crear') {
         orden += 1;
-        modulo = new Modulo({ titulo: a.titulo, orden, publicado: false });
+        modulo = new Modulo({ titulo: a.titulo, curso: curso._id, orden, publicado: false });
         resultado.creados += 1;
       } else {
         modulo = porId.get(a.modulo_id);
@@ -399,88 +636,109 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
       await Modulo.updateMany({ _id: { $ne: modulo._id }, 'video.bunny_id': v.guid }, { $set: { video: sinVideo(), publicado: false } });
       resultado.asignados += 1;
     }
-    logger.info('Videos de Bunny asignados a los módulos', { ...resultado, por: req.user.id });
+    logger.info('Videos de Bunny asignados a los módulos', { ...resultado, cursoId: curso.id, por: req.user.id });
     res.json(resultado);
   });
 
-  // Publica de una vez todos los borradores que ya tienen el video listo.
-  router.post('/modulos/publicar-listos', async (req, res) => {
-    const borradores = await Modulo.find({ publicado: false }).sort({ orden: 1 });
-    let publicados = 0;
-    for (const m of borradores) {
-      if (faltantesParaPublicar(m).length) continue;
-      m.publicado = true;
-      await m.save();
-      publicados += 1;
-    }
-    logger.info('Módulos publicados en lote', { publicados, por: req.user.id });
-    res.json({ publicados });
-  });
-
-  // --- Alumnos y su avance ---
+  // --- Alumnos y su avance (en un curso) ---
+  // Por defecto, los alumnos del curso (con acceso, vigente o vencido, o con avance en él);
+  // con ?todos=1, todos los alumnos (para ver quién todavía no lo compró).
   router.get('/alumnos', async (req, res) => {
+    const curso = await cursoDelPanel(req.query.curso, { opcional: true });
+    if (!curso) return res.json({ curso: null, cursos: [], total: 0, pagina: 1, paginas: 1, modulos_publicados: 0, alumnos: [] });
     const buscar = typeof req.query.buscar === 'string' ? req.query.buscar.trim().slice(0, 80) : '';
+    const todos = req.query.todos === '1' || req.query.todos === 'true';
     const page = Math.max(1, Number.parseInt(String(req.query.pagina ?? '1'), 10) || 1);
     const limit = 50;
+    const [publicados, delCurso] = await Promise.all([
+      Modulo.find({ curso: curso._id, publicado: true }, { _id: 1 }).lean(),
+      Modulo.find({ curso: curso._id }, { _id: 1 }).lean(),
+    ]);
     const filtro = { rol: 'alumno' };
+    if (!todos) {
+      const [conAcceso, conAvance] = await Promise.all([
+        Acceso.distinct('usuario', { curso: curso._id }),
+        Progreso.distinct('usuario', { modulo: { $in: delCurso.map((m) => m._id) } }),
+      ]);
+      filtro._id = { $in: [...conAcceso, ...conAvance] };
+    }
     if (buscar) {
       const re = new RegExp(escapeRegex(buscar), 'i');
       filtro.$or = [{ nombre: re }, { email: re }];
     }
-    const [total, alumnos, publicados] = await Promise.all([
+    const [total, alumnos] = await Promise.all([
       User.countDocuments(filtro),
       User.find(filtro)
         .sort({ creado_en: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
-      Modulo.find({ publicado: true }, { _id: 1 }).lean(),
     ]);
-    const idsPublicados = new Set(publicados.map((m) => String(m._id)));
-    const progresos = await Progreso.find(
-      { usuario: { $in: alumnos.map((a) => a._id) } },
-      { usuario: 1, modulo: 1, aprobado_en: 1, actualizado_en: 1 },
-    ).lean();
+    const ids = alumnos.map((a) => a._id);
+    const idsPublicados = publicados.map((m) => m._id);
+    const [progresos, accesos] = await Promise.all([
+      Progreso.find({ usuario: { $in: ids }, modulo: { $in: idsPublicados } }, { usuario: 1, aprobado_en: 1, actualizado_en: 1 }).lean(),
+      Acceso.find({ usuario: { $in: ids }, curso: curso._id }).lean(),
+    ]);
+    const accesoPorAlumno = new Map(accesos.map((a) => [String(a.usuario), a]));
     const porAlumno = new Map();
     for (const p of progresos) {
       const k = String(p.usuario);
       const acc = porAlumno.get(k) ?? { aprobados: 0, ultima_actividad: null };
-      if (p.aprobado_en && idsPublicados.has(String(p.modulo))) acc.aprobados += 1;
+      if (p.aprobado_en) acc.aprobados += 1;
       if (!acc.ultima_actividad || p.actualizado_en > acc.ultima_actividad) acc.ultima_actividad = p.actualizado_en;
       porAlumno.set(k, acc);
     }
     res.json({
+      curso: serializeCurso(curso),
+      cursos: await listaCursos(),
       total,
       pagina: page,
       paginas: Math.max(1, Math.ceil(total / limit)),
-      modulos_publicados: idsPublicados.size,
+      modulos_publicados: idsPublicados.length,
       alumnos: alumnos.map((a) =>
-        serializeUsuario(a, { avance: porAlumno.get(String(a._id)) ?? { aprobados: 0, ultima_actividad: null } }),
+        serializeUsuario(a, {
+          acceso: checkCourseAccess(a, curso, accesoPorAlumno.get(String(a._id))),
+          avance: porAlumno.get(String(a._id)) ?? { aprobados: 0, ultima_actividad: null },
+        }),
       ),
     });
   });
 
+  // Ficha: acceso y avance en cada curso (los publicados y aquellos en los que tiene acceso).
   router.get('/alumnos/:id', validateObjectId(), async (req, res) => {
     const alumno = await User.findById(req.params.id).lean();
     if (!alumno) throw new HttpError(404, 'No encontramos ese usuario.', { code: 'usuario_no_encontrado' });
-    const [modulos, progresos] = await Promise.all([
-      Modulo.find({ publicado: true }).sort({ orden: 1, creado_en: 1 }).lean(),
+    const [cursos, accesos, progresos] = await Promise.all([
+      Curso.find({}).sort({ orden: 1, creado_en: 1 }).lean(),
+      accesosDe(alumno._id),
       Progreso.find({ usuario: alumno._id }).lean(),
     ]);
-    const states = buildCourseState(modulos, progresos, { staff: false });
+    const visibles = cursos.filter((c) => c.publicado || accesos.has(String(c._id)));
+    const modulos = await Modulo.find({ curso: { $in: visibles.map((c) => c._id) }, publicado: true })
+      .sort({ orden: 1, creado_en: 1 })
+      .lean();
     res.json({
       alumno: serializeUsuario(alumno),
-      modulos: states.map((s) => ({
-        id: String(s.modulo._id),
-        orden: s.modulo.orden,
-        titulo: s.modulo.titulo,
-        estado: s.estado,
-        progreso: serializeProgress(s.progreso),
-        intentos: (s.progreso?.intentos ?? [])
-          .slice()
-          .reverse()
-          .map((i) => ({ fecha: i.fecha, aciertos: i.aciertos, total: i.total, porcentaje: i.porcentaje, aprobado: i.aprobado })),
-      })),
+      cursos: visibles.map((c) => {
+        const propios = modulos.filter((m) => String(m.curso) === String(c._id));
+        const states = buildCourseState(propios, progresos, { staff: false });
+        return {
+          curso: serializeCurso(c),
+          acceso: checkCourseAccess(alumno, c, accesos.get(String(c._id))),
+          modulos: states.map((s, i) => ({
+            id: String(s.modulo._id),
+            orden: i + 1,
+            titulo: s.modulo.titulo,
+            estado: s.estado,
+            progreso: serializeProgress(s.progreso),
+            intentos: (s.progreso?.intentos ?? [])
+              .slice()
+              .reverse()
+              .map((it) => ({ fecha: it.fecha, aciertos: it.aciertos, total: it.total, porcentaje: it.porcentaje, aprobado: it.aprobado })),
+          })),
+        };
+      }),
     });
   });
 
@@ -504,7 +762,18 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
         .limit(limit)
         .lean(),
     ]);
-    res.json({ total, pagina: page, paginas: Math.max(1, Math.ceil(total / limit)), usuarios: usuarios.map((u) => serializeUsuario(u)) });
+    const vigentes = await Acceso.find(
+      { usuario: { $in: usuarios.map((u) => u._id) }, fecha_expiracion: { $gt: new Date() } },
+      { usuario: 1 },
+    ).lean();
+    const porUsuario = new Map();
+    for (const a of vigentes) porUsuario.set(String(a.usuario), (porUsuario.get(String(a.usuario)) ?? 0) + 1);
+    res.json({
+      total,
+      pagina: page,
+      paginas: Math.max(1, Math.ceil(total / limit)),
+      usuarios: usuarios.map((u) => serializeUsuario(u, { cursos_vigentes: porUsuario.get(String(u._id)) ?? 0 })),
+    });
   });
 
   router.patch('/usuarios/:id', admin, validateObjectId(), validate(usuarioPatch), async (req, res) => {
@@ -523,41 +792,34 @@ export function createPanelRouter({ config, storage, bunny, logger }) {
       usuario.activo = activo;
       usuario.fecha_desactivacion = activo ? null : new Date();
     }
-    if (acceso?.accion === 'extender') {
-      const now = new Date();
-      const desde = usuario.fecha_expiracion && usuario.fecha_expiracion > now ? usuario.fecha_expiracion : now;
-      usuario.fecha_expiracion = addDays(desde, acceso.dias);
-      usuario.activo = true;
-      usuario.fecha_desactivacion = null;
-    } else if (acceso?.accion === 'quitar') {
-      usuario.fecha_expiracion = new Date(Date.now() - DAY_MS / 24);
-    }
     await usuario.save();
+
+    let accesoCurso = null;
+    if (acceso) {
+      const curso = await findCurso(acceso.curso);
+      const doc =
+        acceso.accion === 'extender'
+          ? await sumarDias({ usuario: usuario._id, curso: curso._id, dias: acceso.dias, origen: 'manual' })
+          : await quitarAcceso({ usuario: usuario._id, curso: curso._id });
+      accesoCurso = { curso: serializeCurso(curso), ...checkCourseAccess(usuario, curso, doc) };
+    }
     logger.info('Usuario actualizado desde el panel', { userId: usuario.id, por: req.user.id, cambios: Object.keys(req.valid.body) });
-    res.json({ usuario: serializeUsuario(usuario.toObject()) });
+    res.json({ usuario: serializeUsuario(usuario.toObject()), acceso: accesoCurso });
   });
 
   router.get('/pagos', admin, async (req, res) => {
-    const pagos = await Pago.find({}).sort({ creado_en: -1 }).limit(200).populate('usuario', 'nombre email').lean();
+    const pagos = await Pago.find({})
+      .sort({ creado_en: -1 })
+      .limit(200)
+      .populate('usuario', 'nombre email')
+      .populate('curso', 'slug titulo')
+      .lean();
     res.json({
       pagos: pagos.map((p) => ({
         ...serializePago(p),
         usuario: p.usuario ? { id: String(p.usuario._id), nombre: p.usuario.nombre, email: p.usuario.email } : null,
       })),
     });
-  });
-
-  router.get('/ajustes', admin, async (_req, res) => {
-    res.json({
-      ajustes: await getSettings(config),
-      mercadopago: { habilitado: config.mercadopago.enabled, prueba: config.mercadopago.testMode },
-    });
-  });
-
-  router.put('/ajustes', admin, validate(ajustesSchema), async (req, res) => {
-    const ajustes = await updateSettings(config, req.valid.body);
-    logger.info('Ajustes del curso actualizados', { por: req.user.id });
-    res.json({ ajustes });
   });
 
   return router;

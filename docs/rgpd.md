@@ -6,13 +6,13 @@
 
 | Principio | Cómo se cumple |
 | --- | --- |
-| **Minimización** | Solo se guardan nombre, email, hash de contraseña o id de Google, rol, fechas de acceso, el avance en el curso (posición del video, intentos y aprobaciones) y los pagos (importe, estado y número de operación). No se guardan fotos, teléfonos, datos de tarjetas ni IPs asociadas a la cuenta. |
+| **Minimización** | Solo se guardan nombre, email, hash de contraseña o id de Google, rol, el vencimiento del acceso a cada curso, el avance en los cursos (posición del video, intentos y aprobaciones) y los pagos (importe, estado y número de operación). No se guardan fotos, teléfonos, datos de tarjetas ni IPs asociadas a la cuenta. |
 | **Transparencia** | Política de privacidad en `/privacidad`, enlazada en el pie, en el registro y junto al botón de Google. |
 | **Base legal** | Ejecución del servicio solicitado (art. 6.1.b). Se registra la aceptación de la política (`privacidad.version` y `privacidad.aceptada_en`). |
 | **Derecho de acceso y portabilidad** | "Mi cuenta → Descargar mis datos" (`GET /api/account/export`, JSON). |
 | **Rectificación** | "Mi cuenta → Datos personales" (`PATCH /api/account`). |
-| **Supresión** | "Mi cuenta → Eliminar mi cuenta" (`DELETE /api/account`): borra la cuenta y su avance al instante. Los pagos se conservan sin datos personales (obligación contable). |
-| **Limitación del plazo de conservación** | Las cuentas vencidas se desactivan cada noche; con `PURGE_AFTER_DAYS` (recomendado 365) se eliminan automáticamente pasado ese plazo. |
+| **Supresión** | "Mi cuenta → Eliminar mi cuenta" (`DELETE /api/account`): borra la cuenta, sus accesos y su avance al instante. Los pagos se conservan sin datos personales (obligación contable). |
+| **Limitación del plazo de conservación** | El acceso a cada curso vence solo en su fecha. Con `PURGE_AFTER_DAYS` (recomendado 365), cada noche se eliminan las cuentas de alumnos cuyos accesos vencieron todos hace más de ese plazo y que no volvieron a ingresar. |
 | **Cookies** | Solo técnicas (`nexovial_sesion`, `nexovial_oauth`): no requieren banner de consentimiento. Sin analítica ni publicidad. |
 | **Terceros en el navegador** | Fuentes auto-alojadas (sin Google Fonts), sin scripts externos ni trackers. Solo el reproductor de Bunny Stream (iframe, al ver un módulo) y la página de pago de Mercado Pago (al comprar). Content-Security-Policy restrictiva. |
 | **Seguridad** | HTTPS + HSTS, bcrypt, cookies httpOnly/Secure/SameSite, protección CSRF (SameSite + Origin), rate limit, validación de entradas, enlaces de video temporales, errores sin detalles internos en producción, logs sin IPs ni tokens. |

@@ -334,8 +334,16 @@
 }
 .panel .field + .field,
 .panel .form-grid + .field,
-.panel .field + .form-grid {
+.panel .field + .form-grid,
+.panel .check + .form-grid {
   margin-top: 14px;
+}
+/* Dentro de una grilla los campos van alineados arriba (el espacio lo da la grilla). */
+.panel .form-grid > .field + .field {
+  margin-top: 0;
+}
+.panel .form-grid + .muted {
+  margin-top: 12px;
 }
 .new-module {
   border-color: var(--blue);
@@ -829,4 +837,48 @@
   .assign-video .admin-row__thumb {
     display: none;
   }
+}
+
+/* --- Cursos: selector y ficha del alumno por curso --- */
+.course-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.course-select select {
+  min-width: min(320px, 70vw);
+}
+.toolbar__check {
+  font-size: 0.92rem;
+}
+.student-course__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.student-course__head h2 {
+  margin: 0;
+}
+.student-course__modules {
+  margin-top: 12px;
+}
+.student-course__modules summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--blue);
+}
+.student-course__modules[open] summary {
+  margin-bottom: 12px;
+}
+.manage--inline {
+  margin: 8px 0 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tint);
+}
+.manage--inline .muted {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
 }

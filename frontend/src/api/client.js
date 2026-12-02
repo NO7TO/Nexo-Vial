@@ -13,12 +13,14 @@ const MENSAJES = {
 };
 
 export class ApiError extends Error {
-  constructor(status, code, message, campos) {
+  /** `datos`: el resto del error de la API (por ejemplo, `curso` con la dirección del curso que hay que comprar). */
+  constructor(status, code, message, campos, datos = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.campos = campos;
+    this.datos = datos;
   }
 }
 
@@ -53,7 +55,7 @@ async function request(path, { method = 'GET', body, signal, timeoutMs = TIMEOUT
       const e = data?.error;
       // Sin cuerpo JSON y con 5xx: la API no está corriendo o un proxy respondió por ella.
       if (!e && res.status >= 500) throw new ApiError(res.status, 'no_disponible', MENSAJES.no_disponible);
-      throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? MENSAJES.error, e?.campos);
+      throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? MENSAJES.error, e?.campos, e ?? {});
     }
     if (controller.signal.aborted) throw new ApiError(0, 'tiempo_agotado', MENSAJES.tiempo_agotado);
     return data;
@@ -67,6 +69,7 @@ const get = (path, opts) => request(path, opts);
 const post = (path, body, opts) => request(path, { ...opts, method: 'POST', body: body ?? {} });
 const patch = (path, body) => request(path, { method: 'PATCH', body });
 const put = (path, body) => request(path, { method: 'PUT', body });
+const enc = encodeURIComponent;
 const del = (path, body) => request(path, { method: 'DELETE', body });
 const qs = (params) => {
   const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
@@ -81,16 +84,20 @@ export const api = {
   login: (data) => post('/auth/login', data),
   logout: () => post('/auth/logout'),
 
-  // Curso
-  curso: (opts) => get('/curso', opts),
-  estadoCurso: (opts) => get('/curso/estado', opts),
-  modulo: (id, opts) => get(`/curso/modulos/${encodeURIComponent(id)}`, opts),
-  reproduccion: (id, opts) => get(`/curso/modulos/${encodeURIComponent(id)}/reproduccion`, opts),
-  progreso: (id, data) => post(`/curso/modulos/${encodeURIComponent(id)}/progreso`, data, { timeoutMs: 10_000 }),
-  evaluacion: (id, respuestas) => post(`/curso/modulos/${encodeURIComponent(id)}/evaluacion`, { respuestas }),
+  // Cursos
+  cursos: (opts) => get('/cursos', opts),
+  cursoPublico: (slug, opts) => get(`/cursos/${enc(slug)}`, opts),
+  misCursos: (opts) => get('/cursos/mios', opts),
+  estadoCurso: (slug, opts) => get(`/cursos/${enc(slug)}/estado`, opts),
 
-  // Pagos
-  checkout: () => post('/pagos/checkout'),
+  // Módulos
+  modulo: (id, opts) => get(`/modulos/${enc(id)}`, opts),
+  reproduccion: (id, opts) => get(`/modulos/${enc(id)}/reproduccion`, opts),
+  progreso: (id, data) => post(`/modulos/${enc(id)}/progreso`, data, { timeoutMs: 10_000 }),
+  evaluacion: (id, respuestas) => post(`/modulos/${enc(id)}/evaluacion`, { respuestas }),
+
+  // Pagos (cada curso se compra por separado)
+  checkout: (curso) => post('/pagos/checkout', { curso }),
   confirmarPago: (data, opts) => post('/pagos/confirmar', data, opts),
   misPagos: (opts) => get('/pagos', opts),
 
@@ -102,26 +109,31 @@ export const api = {
   // Panel (instructores y admins)
   panel: {
     resumen: (opts) => get('/panel/resumen', opts),
-    modulos: (opts) => get('/panel/modulos', opts),
-    modulo: (id, opts) => get(`/panel/modulos/${encodeURIComponent(id)}`, opts),
+    cursos: (opts) => get('/panel/cursos', opts),
+    curso: (id, opts) => get(`/panel/cursos/${enc(id)}`, opts),
+    crearCurso: (data) => post('/panel/cursos', data),
+    guardarCurso: (id, data) => patch(`/panel/cursos/${enc(id)}`, data),
+    eliminarCurso: (id) => del(`/panel/cursos/${enc(id)}`),
+    ordenarCursos: (ids) => post('/panel/cursos/orden', { ids }),
+    modulos: (params, opts) => get(`/panel/modulos${qs(params ?? {})}`, opts),
+    modulo: (id, opts) => get(`/panel/modulos/${enc(id)}`, opts),
     crearModulo: (data) => post('/panel/modulos', data),
-    guardarModulo: (id, data) => patch(`/panel/modulos/${encodeURIComponent(id)}`, data),
-    eliminarModulo: (id) => del(`/panel/modulos/${encodeURIComponent(id)}`),
-    ordenarModulos: (ids) => post('/panel/modulos/orden', { ids }),
-    iniciarSubida: (id) => post(`/panel/modulos/${encodeURIComponent(id)}/video/subida`),
-    sincronizarVideo: (id) => post(`/panel/modulos/${encodeURIComponent(id)}/video/sincronizar`),
-    asignarVideo: (id, bunnyId) => put(`/panel/modulos/${encodeURIComponent(id)}/video`, { bunny_id: bunnyId }),
-    quitarVideo: (id) => del(`/panel/modulos/${encodeURIComponent(id)}/video`),
+    guardarModulo: (id, data) => patch(`/panel/modulos/${enc(id)}`, data),
+    eliminarModulo: (id) => del(`/panel/modulos/${enc(id)}`),
+    ordenarModulos: (curso, ids) => post('/panel/modulos/orden', { curso, ids }),
+    iniciarSubida: (id) => post(`/panel/modulos/${enc(id)}/video/subida`),
+    sincronizarVideo: (id) => post(`/panel/modulos/${enc(id)}/video/sincronizar`),
+    asignarVideo: (id, bunnyId) => put(`/panel/modulos/${enc(id)}/video`, { bunny_id: bunnyId }),
+    quitarVideo: (id) => del(`/panel/modulos/${enc(id)}/video`),
     videosBunny: (params, opts) => get(`/panel/bunny/videos${qs(params)}`, opts),
-    asignacionBunny: (opts) => get('/panel/bunny/asignacion', { timeoutMs: 60_000, ...opts }),
-    aplicarAsignacion: (asignaciones) => request('/panel/bunny/asignacion', { method: 'POST', body: { asignaciones }, timeoutMs: 120_000 }),
-    publicarListos: () => post('/panel/modulos/publicar-listos'),
+    asignacionBunny: (params, opts) => get(`/panel/bunny/asignacion${qs(params ?? {})}`, { timeoutMs: 60_000, ...opts }),
+    aplicarAsignacion: (curso, asignaciones) =>
+      request('/panel/bunny/asignacion', { method: 'POST', body: { curso, asignaciones }, timeoutMs: 120_000 }),
+    publicarListos: (curso) => post('/panel/modulos/publicar-listos', curso ? { curso } : {}),
     alumnos: (params, opts) => get(`/panel/alumnos${qs(params)}`, opts),
-    alumno: (id, opts) => get(`/panel/alumnos/${encodeURIComponent(id)}`, opts),
+    alumno: (id, opts) => get(`/panel/alumnos/${enc(id)}`, opts),
     usuarios: (params, opts) => get(`/panel/usuarios${qs(params)}`, opts),
-    actualizarUsuario: (id, data) => patch(`/panel/usuarios/${encodeURIComponent(id)}`, data),
+    actualizarUsuario: (id, data) => patch(`/panel/usuarios/${enc(id)}`, data),
     pagos: (opts) => get('/panel/pagos', opts),
-    ajustes: (opts) => get('/panel/ajustes', opts),
-    guardarAjustes: (data) => put('/panel/ajustes', data),
   },
 };

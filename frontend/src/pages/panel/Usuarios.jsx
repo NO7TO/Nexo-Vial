@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import { useApi } from '../../hooks/useApi.js';
 import { Alert } from '../../components/Alert.jsx';
 import { formatDate, ROL_LABEL } from '../../lib/format.js';
-import { AccesoTag, LoadState, PanelHead, Pager, SearchBox } from './shared.jsx';
+import { LoadState, PanelHead, Pager, SearchBox } from './shared.jsx';
 
 export default function Usuarios() {
   const [buscar, setBuscar] = useState('');
@@ -17,8 +17,8 @@ export default function Usuarios() {
     <>
       <PanelHead kicker="Administración" title="Usuarios">
         <p>
-          Todas las cuentas. Entrá a una para cambiar el rol, dar o quitar acceso, o desactivarla. Para que alguien sea administrador desde
-          el primer ingreso, agregá su email a <code>ADMIN_EMAILS</code> en el servidor.
+          Todas las cuentas. Entrá a una para cambiar el rol, dar o quitar acceso a cada curso, o desactivarla. Para que alguien sea
+          administrador desde el primer ingreso, agregá su email a <code>ADMIN_EMAILS</code> en el servidor.
         </p>
       </PanelHead>
       <div className="toolbar">
@@ -61,7 +61,7 @@ export default function Usuarios() {
                   <tr>
                     <th scope="col">Usuario</th>
                     <th scope="col">Rol</th>
-                    <th scope="col">Acceso</th>
+                    <th scope="col">Cursos vigentes</th>
                     <th scope="col">Alta</th>
                   </tr>
                 </thead>
@@ -80,7 +80,14 @@ export default function Usuarios() {
                         </span>
                       </td>
                       <td>
-                        <AccesoTag acceso={u.acceso} />
+                        {u.rol !== 'alumno' ? (
+                          <span className="tag tag--teal">Todos</span>
+                        ) : u.cursos_vigentes ? (
+                          <span className="tag tag--green">{u.cursos_vigentes}</span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                        {!u.activo ? <span className="tag tag--muted">Cuenta inactiva</span> : null}
                       </td>
                       <td>{formatDate(u.creado_en)}</td>
                     </tr>

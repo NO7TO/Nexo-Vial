@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/client.js';
-import { useAuth } from '../auth/AuthContext.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { PageLoader, Spinner } from '../components/PageLoader.jsx';
@@ -15,8 +14,8 @@ const REINTENTO_MS = 5000;
 const MAX_REINTENTOS = 24;
 const PENDIENTES = new Set(['pendiente', 'en_proceso']);
 
-function RetryCheckout({ label = 'Intentar de nuevo' }) {
-  const checkout = useCheckout();
+function RetryCheckout({ slug, label = 'Intentar de nuevo' }) {
+  const checkout = useCheckout(slug);
   return (
     <>
       <button type="button" className="btn btn--primary" onClick={checkout.start} disabled={checkout.loading}>
@@ -47,7 +46,6 @@ function Resultado({ icon, tone, title, children, actions }) {
 /** Página a la que vuelve Mercado Pago después de pagar (o de cancelar el pago). */
 export default function Pago() {
   const [params] = useSearchParams();
-  const { setAcceso } = useAuth();
   const pagoId = params.get('pago');
   const paymentParam = params.get('payment_id') ?? params.get('collection_id');
   const paymentId = paymentParam && /^\d+$/.test(paymentParam) ? paymentParam : undefined;
@@ -55,22 +53,21 @@ export default function Pago() {
   // Volvió con «Volver al sitio» sin pagar: Mercado Pago no manda un pago.
   const sinPagar = !paymentId && (!statusParam || statusParam === 'null');
 
-  const [state, setState] = useState({ status: 'loading', pago: null, acceso: null, error: null });
+  const [state, setState] = useState({ status: 'loading', pago: null, curso: null, acceso: null, error: null });
   const [reintentos, setReintentos] = useState(0);
   const timer = useRef(null);
 
   const confirmar = useCallback(
     async (signal) => {
       try {
-        const { pago, acceso } = await api.confirmarPago({ pago_id: pagoId, payment_id: paymentId }, { signal });
-        setState({ status: 'ready', pago, acceso, error: null });
-        setAcceso(acceso);
+        const { pago, curso, acceso } = await api.confirmarPago({ pago_id: pagoId, payment_id: paymentId }, { signal });
+        setState({ status: 'ready', pago, curso, acceso, error: null });
       } catch (error) {
         if (error.name === 'AbortError') return;
-        setState({ status: 'error', pago: null, acceso: null, error });
+        setState({ status: 'error', pago: null, curso: null, acceso: null, error });
       }
     },
-    [pagoId, paymentId, setAcceso],
+    [pagoId, paymentId],
   );
 
   useEffect(() => {
@@ -106,7 +103,7 @@ export default function Pago() {
         title="No hay un pago para revisar"
         actions={
           <Link className="btn btn--primary" to="/app">
-            Ir a mi curso
+            Ir a mis cursos
           </Link>
         }
       >
@@ -127,7 +124,7 @@ export default function Pago() {
               <Icon name="refresh" /> Volver a revisar
             </button>
             <Link className="btn btn--outline" to="/app">
-              Ir a mi curso
+              Ir a mis cursos
             </Link>
           </>
         }
@@ -139,15 +136,16 @@ export default function Pago() {
       </Resultado>
     );
   } else {
-    const { pago, acceso } = state;
+    const { pago, curso, acceso } = state;
+    const alCurso = curso ? `/app/cursos/${curso.slug}` : '/app';
     if (pago.estado === 'aprobado') {
       contenido = (
         <Resultado
           icon="checkCircle"
           tone="success"
-          title="¡Pago aprobado! Ya tenés acceso al curso"
+          title={curso ? `¡Pago aprobado! Ya tenés acceso a «${curso.titulo}»` : '¡Pago aprobado! Ya tenés acceso al curso'}
           actions={
-            <Link className="btn btn--primary btn--lg" to="/app">
+            <Link className="btn btn--primary btn--lg" to={alCurso}>
               Empezar el curso <Icon name="arrowRight" />
             </Link>
           }
@@ -176,8 +174,8 @@ export default function Pago() {
               <button type="button" className="btn btn--primary" onClick={revisar}>
                 <Icon name="refresh" /> Volver a revisar
               </button>
-              <Link className="btn btn--outline" to="/app">
-                Ir a mi curso
+              <Link className="btn btn--outline" to={alCurso}>
+                Ir al curso
               </Link>
             </>
           }
@@ -200,8 +198,8 @@ export default function Pago() {
           tone="info"
           title="Este pago fue devuelto"
           actions={
-            <Link className="btn btn--primary" to="/app">
-              Ir a mi curso
+            <Link className="btn btn--primary" to={alCurso}>
+              Ir al curso
             </Link>
           }
         >
@@ -220,9 +218,11 @@ export default function Pago() {
           title={rechazado ? 'El pago fue rechazado' : 'No se completó el pago'}
           actions={
             <>
-              <RetryCheckout label={rechazado ? 'Probar con otro medio de pago' : 'Volver a Mercado Pago'} />
-              <Link className="btn btn--outline" to="/app">
-                Ir a mi curso
+              {curso ? (
+                <RetryCheckout slug={curso.slug} label={rechazado ? 'Probar con otro medio de pago' : 'Volver a Mercado Pago'} />
+              ) : null}
+              <Link className="btn btn--outline" to={alCurso}>
+                Ir al curso
               </Link>
             </>
           }

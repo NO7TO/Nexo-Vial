@@ -21,8 +21,8 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Enlaces del pie" className="site-footer__nav">
           <Link to="/#nosotros">Nosotros</Link>
-          <Link to="/#curso">El curso</Link>
-          <Link to="/#programa">Programa</Link>
+          <Link to="/#cursos">Cursos</Link>
+          <Link to="/#preguntas">Preguntas</Link>
           <Link to="/#contacto">Contacto</Link>
           <Link to="/ingresar">Ingresar</Link>
           <Link to="/privacidad">Política de privacidad</Link>
