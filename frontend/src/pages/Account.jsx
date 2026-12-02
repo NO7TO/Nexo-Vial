@@ -8,7 +8,7 @@ import { EstadoCurso } from '../components/EstadoCurso.jsx';
 import { FormField } from '../components/FormField.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { Spinner } from '../components/PageLoader.jsx';
-import { formatDate, formatMoney, PAGO_ESTADO, ROL_LABEL } from '../lib/format.js';
+import { formatDate, formatMoney, estadoDePago, ROL_LABEL } from '../lib/format.js';
 import { erroresContrasenaNueva, fieldErrors } from '../lib/errors.js';
 import '../styles/app.css';
 
@@ -43,7 +43,7 @@ function Pagos() {
         </thead>
         <tbody>
           {state.pagos.map((p) => {
-            const e = PAGO_ESTADO[p.estado] ?? { label: p.estado, tag: '' };
+            const e = estadoDePago(p);
             return (
               <tr key={p.id}>
                 <td>{formatDate(p.creado_en)}</td>

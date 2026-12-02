@@ -56,3 +56,12 @@ export const PAGO_ESTADO = {
   cancelado: { label: 'Cancelado', tag: 'tag--muted' },
   reembolsado: { label: 'Reembolsado', tag: 'tag--muted' },
 };
+
+/**
+ * Estado de un pago para mostrar. Una compra que se inició y que Mercado Pago nunca informó (la
+ * persona tocó «Comprar» y no pagó) figura «Sin completar»: no se cobró nada.
+ */
+export function estadoDePago(p) {
+  if (p.estado === 'pendiente' && !p.payment_id) return { label: 'Sin completar', tag: 'tag--muted' };
+  return PAGO_ESTADO[p.estado] ?? { label: p.estado, tag: '' };
+}

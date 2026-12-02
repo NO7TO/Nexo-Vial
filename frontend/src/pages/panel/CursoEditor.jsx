@@ -136,6 +136,8 @@ function Editor({ inicial, mercadopago, onCurso }) {
   };
 
   const sinPrecio = !curso.gratis && !(curso.precio > 0);
+  // Lo decide la API (módulos, alumnos, cobros y cupos); las compras que nunca se pagaron no cuentan.
+  const eliminacion = curso.eliminacion ?? { posible: false, motivo: null, pagos_sin_completar: 0 };
   const precioForm = numero(form.precio);
   const origen = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -323,24 +325,27 @@ function Editor({ inicial, mercadopago, onCurso }) {
       <section className="panel panel--danger" aria-labelledby="eliminar-title">
         <h2 id="eliminar-title">Eliminar curso</h2>
         <p>
-          Solo se puede eliminar un curso sin módulos, sin alumnos y sin pagos. Si ya tuvo alumnos, pasalo a borrador: deja de aparecer en
-          el sitio y se conserva el historial.
+          Solo se puede eliminar un curso sin módulos, sin alumnos, sin cupos de instructores y sin cobros. Si ya tuvo alumnos, pasalo a
+          borrador: deja de aparecer en el sitio y se conserva el historial.
         </p>
         <ConfirmButton
           className="btn btn--danger"
           confirmLabel="Sí, eliminar el curso"
-          warning={`¿Eliminar «${curso.titulo}»? Esta acción no se puede deshacer.`}
+          warning={`¿Eliminar «${curso.titulo}»? ${
+            eliminacion.pagos_sin_completar
+              ? `También se ${
+                  eliminacion.pagos_sin_completar === 1
+                    ? 'borra una compra que se inició y nunca se pagó'
+                    : `borran ${eliminacion.pagos_sin_completar} compras que se iniciaron y nunca se pagaron`
+                } (no se cobró nada). `
+              : ''
+          }Esta acción no se puede deshacer.`}
           onConfirm={eliminar}
-          disabled={saving || curso.modulos > 0 || curso.accesos_vigentes > 0 || curso.pagos > 0}
+          disabled={saving || !eliminacion.posible}
         >
           <Icon name="trash" /> Eliminar curso
         </ConfirmButton>
-        {curso.modulos > 0 ? (
-          <p className="muted">
-            Tiene {curso.modulos === 1 ? '1 módulo' : `${curso.modulos} módulos`}: movelos a otro curso (desde cada módulo) o eliminalos
-            primero.
-          </p>
-        ) : null}
+        {!eliminacion.posible && eliminacion.motivo ? <p className="muted">{eliminacion.motivo}</p> : null}
       </section>
     </>
   );

@@ -62,6 +62,7 @@ sequenceDiagram
 - **Renovación**: si compra el mismo curso antes de que venza, los días se suman a los que le quedan; si ya venció, cuentan desde el día del pago.
 - **Reembolsos**: si el pago se reembolsa en Mercado Pago, se descuentan los días que había dado ese pago en ese curso.
 - **Pagos pendientes** (efectivo en Abitab o Redpagos, transferencias): la página de vuelta muestra «en proceso» y revisa sola durante unos minutos. Cuando Mercado Pago lo aprueba, el webhook habilita el acceso.
+- **Compras sin completar**: al tocar «Comprar» se registra la compra antes de ir a Mercado Pago. Si la persona nunca paga, en **Panel → Pagos** queda como «Sin completar»: no se cobró nada y no impide eliminar el curso (se borra con él).
 - **Reembolsos y contracargos**: al recibir la notificación, se quitan los días que había dado ese pago.
 - La API nunca recibe datos de tarjetas: todo eso queda en Mercado Pago.
 - En el resumen de la tarjeta aparece `MP_STATEMENT_DESCRIPTOR` (por defecto `NEXOVIAL`).

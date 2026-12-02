@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { api } from '../../api/client.js';
 import { useApi } from '../../hooks/useApi.js';
 import { Alert } from '../../components/Alert.jsx';
-import { formatDateTime, formatMoney, PAGO_ESTADO } from '../../lib/format.js';
+import { formatDateTime, formatMoney, estadoDePago } from '../../lib/format.js';
 import { LoadState, PanelHead } from './shared.jsx';
 
 const METODOS = {
@@ -26,6 +26,9 @@ export default function Pagos() {
           Últimos 200 intentos de compra con Mercado Pago. Los aprobados habilitan el acceso a su curso automáticamente; los reembolsos lo
           quitan. El detalle de cada cobro está en tu cuenta de Mercado Pago.
         </p>
+        <p>
+          «Sin completar» es una compra que alguien empezó (tocó «Comprar») y nunca pagó: no se cobró nada y no impide eliminar el curso.
+        </p>
       </PanelHead>
       {loading ??
         (state.data.pagos.length === 0 ? (
@@ -46,7 +49,7 @@ export default function Pagos() {
               </thead>
               <tbody>
                 {state.data.pagos.map((p) => {
-                  const e = PAGO_ESTADO[p.estado] ?? { label: p.estado, tag: '' };
+                  const e = estadoDePago(p);
                   return (
                     <tr key={p.id}>
                       <td>{formatDateTime(p.creado_en)}</td>

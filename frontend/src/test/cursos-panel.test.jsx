@@ -28,6 +28,12 @@ const CURSO = {
   modulos_publicados: 21,
   accesos_vigentes: 4,
   pagos: 6,
+  eliminacion: {
+    posible: false,
+    code: 'curso_con_modulos',
+    motivo: 'Tiene 21 módulos: movelos a otro curso (desde cada módulo) o eliminalos primero.',
+    pagos_sin_completar: 0,
+  },
 };
 
 beforeEach(() => vi.clearAllMocks());
@@ -91,6 +97,27 @@ describe('Panel: editar un curso', () => {
     expect(screen.getByText('Mercado Pago sin configurar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Eliminar curso/ })).toBeDisabled();
     expect(screen.getByText(/Tiene 21 módulos: movelos a otro curso/)).toBeInTheDocument();
+  });
+
+  it('elimina un curso cuyo único pago es una compra que nunca se completó', async () => {
+    const user = userEvent.setup();
+    const vacio = {
+      ...CURSO,
+      modulos: 0,
+      modulos_publicados: 0,
+      accesos_vigentes: 0,
+      pagos: 1,
+      eliminacion: { posible: true, code: null, motivo: null, pagos_sin_completar: 1 },
+    };
+    api.panel.curso.mockResolvedValue({ curso: vacio, mercadopago: { habilitado: true } });
+    api.panel.eliminarCurso.mockResolvedValue(null);
+    renderEditor();
+
+    await user.click(await screen.findByRole('button', { name: /Eliminar curso/ }));
+    expect(screen.getByText(/También se borra una compra que se inició y nunca se pagó \(no se cobró nada\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar el curso' }));
+    expect(api.panel.eliminarCurso).toHaveBeenCalledWith('c1');
+    expect(await screen.findByText('Lista de cursos')).toBeInTheDocument();
   });
 
   it('pasa el curso a borrador', async () => {

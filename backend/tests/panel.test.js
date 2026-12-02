@@ -158,6 +158,44 @@ describe('cursos', () => {
     expect((await admin.delete(`/api/panel/cursos/${conModulos.id}`)).status).toBe(204);
     expect((await admin.get('/api/panel/cursos')).body.cursos.map((c) => c.orden)).toEqual([1]);
   });
+
+  it('una compra que se inició y nunca se pagó no impide eliminar el curso; un cobro real o cupos, sí', async () => {
+    const admin = await comoAdmin();
+    const alumno = await createUser({ acceso: false });
+    const pago = (curso, data = {}) =>
+      Pago.create({ usuario: alumno._id, curso: curso._id, concepto: curso.titulo, monto: 1500, moneda: 'UYU', dias_acceso: 30, ...data });
+
+    // Alguien tocó «Comprar» y no pagó (y otra compra fue rechazada): se puede eliminar, y esos registros se van con el curso.
+    const sinCompletar = await createCurso();
+    await pago(sinCompletar);
+    await pago(sinCompletar, { estado: 'rechazado', payment_id: '111' });
+    const detalle = (await admin.get(`/api/panel/cursos/${sinCompletar.id}`)).body.curso;
+    expect(detalle.eliminacion).toEqual({ posible: true, code: null, motivo: null, pagos_sin_completar: 2 });
+    expect((await admin.delete(`/api/panel/cursos/${sinCompletar.id}`)).status).toBe(204);
+    expect(await Pago.countDocuments({ curso: sinCompletar._id })).toBe(0);
+
+    // Un pago en efectivo que Mercado Pago todavía puede acreditar, o uno aprobado: no se elimina.
+    for (const datos of [
+      { estado: 'pendiente', payment_id: '222' },
+      { estado: 'aprobado', payment_id: '333' },
+    ]) {
+      const conPago = await createCurso();
+      await pago(conPago, datos);
+      const r = await admin.delete(`/api/panel/cursos/${conPago.id}`);
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe('curso_con_pagos');
+      expect((await admin.get(`/api/panel/cursos/${conPago.id}`)).body.curso.eliminacion).toMatchObject({
+        posible: false,
+        code: 'curso_con_pagos',
+      });
+    }
+
+    // Cupos de un instructor sin usar: tampoco.
+    const conCupos = await createCurso();
+    const escuela = await createUser({ rol: 'instructor', acceso: false });
+    await admin.post(`/api/panel/usuarios/${escuela.id}/cupos`).send({ curso: conCupos.id, accion: 'agregar', cantidad: 2 });
+    expect((await admin.delete(`/api/panel/cursos/${conCupos.id}`)).body.error.code).toBe('curso_con_cupos');
+  });
 });
 
 describe('módulos y preguntas', () => {

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import {
   Acceso,
+  Cupo,
   Curso,
   Modulo,
   Progreso,
@@ -218,6 +219,49 @@ async function cursoDelPanel(id, { opcional = false } = {}) {
   return primero;
 }
 
+// Pagos con dinero de por medio (aprobados, devueltos o que Mercado Pago todavía puede acreditar):
+// se conservan siempre. El resto son compras que se iniciaron y nunca se pagaron (o se rechazaron).
+const PAGO_CON_DINERO = {
+  $or: [{ estado: { $in: ['aprobado', 'en_proceso', 'reembolsado'] } }, { estado: 'pendiente', payment_id: { $exists: true } }],
+};
+
+/** ¿Se puede eliminar el curso? Solo si nunca tuvo módulos, alumnos, cupos ni cobros. */
+async function estadoEliminacion(curso) {
+  const [modulos, accesos, pagos, conDinero, cupos] = await Promise.all([
+    Modulo.countDocuments({ curso: curso._id }),
+    Acceso.countDocuments({ curso: curso._id }),
+    Pago.countDocuments({ curso: curso._id }),
+    Pago.countDocuments({ curso: curso._id, ...PAGO_CON_DINERO }),
+    Cupo.countDocuments({ curso: curso._id, estado: { $ne: 'anulado' } }),
+  ]);
+  const base = { posible: false, pagos_sin_completar: pagos - conDinero };
+  if (modulos) {
+    return {
+      ...base,
+      code: 'curso_con_modulos',
+      motivo: `Tiene ${modulos === 1 ? '1 módulo' : `${modulos} módulos`}: movelos a otro curso (desde cada módulo) o eliminalos primero.`,
+    };
+  }
+  if (accesos) {
+    return {
+      ...base,
+      code: 'curso_con_alumnos',
+      motivo: 'Tiene alumnos (con el acceso vigente o vencido): pasalo a borrador en lugar de eliminarlo.',
+    };
+  }
+  if (conDinero) {
+    return {
+      ...base,
+      code: 'curso_con_pagos',
+      motivo: 'Tiene pagos aprobados, devueltos o en proceso: pasalo a borrador en lugar de eliminarlo (los cobros se conservan).',
+    };
+  }
+  if (cupos) {
+    return { ...base, code: 'curso_con_cupos', motivo: 'Tiene cupos de instructores: pasalo a borrador en lugar de eliminarlo.' };
+  }
+  return { ...base, posible: true, code: null, motivo: null };
+}
+
 const listaCursos = async () =>
   (await Curso.find({}).sort({ orden: 1, creado_en: 1 }).lean()).map((c) => ({
     id: String(c._id),
@@ -334,7 +378,13 @@ export function createPanelRouter({ config, storage, bunny, passwords, mailer, i
       Pago.countDocuments({ curso: curso._id }),
     ]);
     res.json({
-      curso: serializeCurso(curso, { modulos, modulos_publicados: publicados, accesos_vigentes: accesosVigentes, pagos }),
+      curso: serializeCurso(curso, {
+        modulos,
+        modulos_publicados: publicados,
+        accesos_vigentes: accesosVigentes,
+        pagos,
+        eliminacion: await estadoEliminacion(curso),
+      }),
       mercadopago: { habilitado: config.mercadopago.enabled, prueba: config.mercadopago.testMode },
     });
   });
@@ -360,15 +410,15 @@ export function createPanelRouter({ config, storage, bunny, passwords, mailer, i
 
   router.delete('/cursos/:id', admin, validateObjectId(), async (req, res) => {
     const curso = await findCurso(req.params.id);
-    if (await Modulo.exists({ curso: curso._id })) {
-      throw new HttpError(409, 'El curso todavía tiene módulos: movelos a otro curso o eliminalos primero.', { code: 'curso_con_modulos' });
-    }
-    if ((await Acceso.exists({ curso: curso._id })) || (await Pago.exists({ curso: curso._id }))) {
-      throw new HttpError(409, 'El curso tiene alumnos o pagos: pasalo a borrador en lugar de eliminarlo.', { code: 'curso_con_alumnos' });
-    }
+    const eliminacion = await estadoEliminacion(curso);
+    if (!eliminacion.posible) throw new HttpError(409, eliminacion.motivo, { code: eliminacion.code });
+    // Las compras que nunca se pagaron (y los cupos anulados) no tienen valor sin el curso.
+    const { deletedCount: pagosBorrados } = await Pago.deleteMany({ curso: curso._id });
+    await Cupo.deleteMany({ curso: curso._id });
+    await Vinculo.updateMany({ cursos: curso._id }, { $pull: { cursos: curso._id } });
     await curso.deleteOne();
     await renumerarCursos();
-    logger.info('Curso eliminado', { cursoId: curso.id, por: req.user.id });
+    logger.info('Curso eliminado', { cursoId: curso.id, por: req.user.id, pagos_sin_completar_borrados: pagosBorrados });
     res.status(204).end();
   });
 

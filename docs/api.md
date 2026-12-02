@@ -14,7 +14,7 @@ Errores con formato uniforme:
 | 401 | `no_autenticado`, `credenciales_invalidas`, `usar_google`, `cuenta_sin_activar`, `token_stream_invalido` |
 | 403 | `sin_compra`, `acceso_expirado`, `usuario_inactivo`, `modulo_bloqueado`, `sin_permiso`, `origen_no_permitido` |
 | 404 | `curso_no_encontrado`, `modulo_no_encontrado`, `pago_no_encontrado`, `usuario_no_encontrado`, `alumno_no_encontrado`, `sin_cursos` |
-| 409 | `email_en_uso`, `cuenta_invitada`, `cuenta_activa`, `no_es_instructor`, `pago_en_curso`, `video_no_visto`, `video_no_disponible`, `sin_preguntas`, `modulo_incompleto`, `precio_no_definido`, `curso_gratis`, `slug_en_uso`, `curso_con_modulos`, `curso_con_alumnos` |
+| 409 | `email_en_uso`, `cuenta_invitada`, `cuenta_activa`, `no_es_instructor`, `pago_en_curso`, `video_no_visto`, `video_no_disponible`, `sin_preguntas`, `modulo_incompleto`, `precio_no_definido`, `curso_gratis`, `slug_en_uso`, `curso_con_modulos`, `curso_con_alumnos`, `curso_con_pagos`, `curso_con_cupos` |
 | 429 | `demasiadas_solicitudes`, `intento_muy_rapido` |
 | 503 | `pagos_no_disponibles`, `bunny_no_configurado`, `email_no_configurado` |
 
@@ -94,10 +94,10 @@ Cada cupo es un acceso a un curso: al anotar a un alumno se asigna y le suma los
 | Ruta | Rol | Descripción |
 | --- | --- | --- |
 | `GET /api/panel/resumen` | staff | Totales (cursos, módulos, alumnos, accesos vigentes) y estado de las integraciones (admin: además pagos de 30 días) |
-| `GET /api/panel/cursos` · `GET /api/panel/cursos/:id` | staff | Cursos con sus módulos y accesos vigentes |
+| `GET /api/panel/cursos` · `GET /api/panel/cursos/:id` | staff | Cursos con sus módulos y accesos vigentes. El detalle trae `eliminacion: { posible, code, motivo, pagos_sin_completar }` |
 | `POST /api/panel/cursos` | admin | `{ titulo, descripcion?, gratis?, precio?, moneda?, dias_acceso? }` → curso nuevo en borrador (la dirección sale del título) |
 | `PATCH /api/panel/cursos/:id` | admin | `{ titulo?, descripcion?, slug?, gratis?, precio?, moneda?, dias_acceso?, publicado? }`. Cambiar el título no cambia la dirección |
-| `DELETE /api/panel/cursos/:id` | admin | Solo cursos sin módulos, alumnos ni pagos (`curso_con_modulos`, `curso_con_alumnos`) |
+| `DELETE /api/panel/cursos/:id` | admin | Solo cursos sin módulos, alumnos, cobros ni cupos de instructores (`curso_con_modulos`, `curso_con_alumnos`, `curso_con_pagos`, `curso_con_cupos`). Las compras que se iniciaron y nunca se pagaron (pendientes sin `payment_id`) no lo impiden: se borran con el curso |
 | `POST /api/panel/cursos/orden` | admin | `{ ids: [...] }` con todos los cursos en el orden nuevo |
 | `GET /api/panel/modulos?curso=` | staff | Módulos de un curso (sin `curso`: el primero), con aprobaciones, más la lista de `cursos` |
 | `POST /api/panel/modulos` | staff | `{ curso, titulo, seccion?, descripcion? }` → en borrador, al final de ese curso |
