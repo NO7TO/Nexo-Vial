@@ -112,7 +112,18 @@ export const api = {
   deleteAccount: () => del('/account', { confirmacion: 'ELIMINAR' }),
   exportAccount: () => get('/account/export'),
 
-  // Panel (instructores y admins)
+  // Instructores (escuelas): cupos y alumnos anotados
+  instructor: {
+    resumen: (opts) => get('/instructor', opts),
+    inscribir: (data) => request('/instructor/inscripciones', { method: 'POST', body: data, timeoutMs: 90_000 }),
+    comprarCupos: (data) => post('/instructor/cupos', data),
+    reintentarPago: (id) => post(`/instructor/pagos/${enc(id)}/reintentar`),
+    alumno: (id, opts) => get(`/instructor/alumnos/${enc(id)}`, opts),
+    invitacion: (id, data) => post(`/instructor/alumnos/${enc(id)}/invitacion`, data),
+    corregirAlumno: (id, data) => patch(`/instructor/alumnos/${enc(id)}`, data),
+  },
+
+  // Panel (editores y admins)
   panel: {
     resumen: (opts) => get('/panel/resumen', opts),
     cursos: (opts) => get('/panel/cursos', opts),
@@ -142,6 +153,8 @@ export const api = {
     actualizarUsuario: (id, data) => patch(`/panel/usuarios/${enc(id)}`, data),
     // Enlace para que la persona elija una contraseña nueva: { enviar: true } se lo manda por email.
     enlaceContrasena: (id, data) => post(`/panel/usuarios/${enc(id)}/restablecer`, data),
+    // Cupos de un instructor: { curso, accion: 'agregar' | 'quitar', cantidad }
+    cuposInstructor: (id, data) => post(`/panel/usuarios/${enc(id)}/cupos`, data),
     pagos: (opts) => get('/panel/pagos', opts),
   },
 };

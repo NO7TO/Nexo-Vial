@@ -23,7 +23,7 @@ afterAll(disconnectTestDb);
 beforeEach(clearDb);
 
 const { app, config } = makeApp();
-const comoInstructor = async () => agentAs(app, config, await createUser({ rol: 'instructor', acceso: false }));
+const comoEditor = async () => agentAs(app, config, await createUser({ rol: 'editor', acceso: false }));
 const comoAdmin = async () => agentAs(app, config, await createUser({ rol: 'admin', acceso: false }));
 
 const preguntasForm = [
@@ -36,12 +36,15 @@ const preguntasForm = [
 ];
 
 describe('permisos del panel', () => {
-  it('sin sesión 401, alumno 403, instructor y admin 200', async () => {
+  it('sin sesión 401, alumno e instructor (escuela) 403, editor y admin 200', async () => {
     await cursoDePrueba();
     expect((await request(app).get('/api/panel/modulos')).status).toBe(401);
     const alumno = await createUser();
     expect((await agentAs(app, config, alumno).get('/api/panel/modulos')).status).toBe(403);
-    for (const rol of ['instructor', 'admin']) {
+    const escuela = await createUser({ rol: 'instructor', acceso: false });
+    expect((await agentAs(app, config, escuela).get('/api/panel/modulos')).status).toBe(403);
+    expect((await agentAs(app, config, escuela).get('/api/panel/alumnos')).status).toBe(403);
+    for (const rol of ['editor', 'admin']) {
       const u = await createUser({ rol, acceso: false });
       expect((await agentAs(app, config, u).get('/api/panel/modulos')).status).toBe(200);
     }
@@ -49,16 +52,16 @@ describe('permisos del panel', () => {
 
   it('usuarios, pagos y la edición de cursos son solo para admins', async () => {
     const curso = await cursoDePrueba();
-    const instructor = await comoInstructor();
+    const editor = await comoEditor();
     for (const path of ['/api/panel/usuarios', '/api/panel/pagos']) {
-      expect((await instructor.get(path)).status).toBe(403);
+      expect((await editor.get(path)).status).toBe(403);
     }
-    expect((await instructor.post('/api/panel/cursos').send({ titulo: 'Nuevo curso' })).status).toBe(403);
-    expect((await instructor.patch(`/api/panel/cursos/${curso.id}`).send({ titulo: 'Otro nombre' })).status).toBe(403);
-    expect((await instructor.delete(`/api/panel/cursos/${curso.id}`)).status).toBe(403);
+    expect((await editor.post('/api/panel/cursos').send({ titulo: 'Nuevo curso' })).status).toBe(403);
+    expect((await editor.patch(`/api/panel/cursos/${curso.id}`).send({ titulo: 'Otro nombre' })).status).toBe(403);
+    expect((await editor.delete(`/api/panel/cursos/${curso.id}`)).status).toBe(403);
     // Pueden ver la lista (para elegir el curso de los módulos).
-    expect((await instructor.get('/api/panel/cursos')).status).toBe(200);
-    const resumen = await instructor.get('/api/panel/resumen');
+    expect((await editor.get('/api/panel/cursos')).status).toBe(200);
+    const resumen = await editor.get('/api/panel/resumen');
     expect(resumen.body.resumen).not.toHaveProperty('pagos_30_dias');
   });
 });
@@ -159,12 +162,12 @@ describe('cursos', () => {
 
 describe('módulos y preguntas', () => {
   it('crea, edita preguntas (conservando ids) y publica solo cuando está completo', async () => {
-    const instructor = await comoInstructor();
+    const editor = await comoEditor();
     const curso = await cursoDePrueba();
     await createModulo({ orden: 1 });
 
-    expect((await instructor.post('/api/panel/modulos').send({ titulo: 'Sin curso' })).status).toBe(400);
-    const creado = await instructor.post('/api/panel/modulos').send({ curso: curso.id, titulo: 'Estacionamiento', seccion: 'Maniobras' });
+    expect((await editor.post('/api/panel/modulos').send({ titulo: 'Sin curso' })).status).toBe(400);
+    const creado = await editor.post('/api/panel/modulos').send({ curso: curso.id, titulo: 'Estacionamiento', seccion: 'Maniobras' });
     expect(creado.status).toBe(201);
     expect(creado.body.modulo).toMatchObject({
       orden: 2,
@@ -174,33 +177,33 @@ describe('módulos y preguntas', () => {
     });
     const id = creado.body.modulo.id;
 
-    const conPreguntas = await instructor.patch(`/api/panel/modulos/${id}`).send({ preguntas: preguntasForm, minimo_aprobacion: 80 });
+    const conPreguntas = await editor.patch(`/api/panel/modulos/${id}`).send({ preguntas: preguntasForm, minimo_aprobacion: 80 });
     expect(conPreguntas.status).toBe(200);
     const p0 = conPreguntas.body.modulo.preguntas[0];
     expect(p0.opciones.map((o) => o.correcta)).toEqual([true, false]);
     expect(conPreguntas.body.modulo.minimo_aprobacion).toBe(80);
 
     // Editar el texto conserva los ids (los intentos de los alumnos los referencian).
-    const editado = await instructor.patch(`/api/panel/modulos/${id}`).send({
+    const editado = await editor.patch(`/api/panel/modulos/${id}`).send({
       preguntas: [{ ...preguntasForm[0], id: p0.id, enunciado: 'Antes de arrancar, ¿qué se ajusta?', opciones: p0.opciones }],
     });
     expect(editado.body.modulo.preguntas).toHaveLength(1);
     expect(editado.body.modulo.preguntas[0]).toMatchObject({ id: p0.id, enunciado: 'Antes de arrancar, ¿qué se ajusta?' });
     expect(editado.body.modulo.preguntas[0].opciones[0].id).toBe(p0.opciones[0].id);
 
-    const sinVideo = await instructor.patch(`/api/panel/modulos/${id}`).send({ publicado: true });
+    const sinVideo = await editor.patch(`/api/panel/modulos/${id}`).send({ publicado: true });
     expect(sinVideo.status).toBe(409);
     expect(sinVideo.body.error.code).toBe('modulo_incompleto');
 
     await Modulo.updateOne({ _id: id }, { $set: { video: { proveedor: 'local', estado: 'listo', fuentes: [{ archivo: 'clip.mp4' }] } } });
-    const publicado = await instructor.patch(`/api/panel/modulos/${id}`).send({ publicado: true });
+    const publicado = await editor.patch(`/api/panel/modulos/${id}`).send({ publicado: true });
     expect(publicado.body.modulo).toMatchObject({ publicado: true, faltantes: [] });
   });
 
   it('valida que cada pregunta tenga exactamente una opción correcta', async () => {
-    const instructor = await comoInstructor();
+    const editor = await comoEditor();
     const m = await createModulo();
-    const dos = await instructor.patch(`/api/panel/modulos/${m.id}`).send({
+    const dos = await editor.patch(`/api/panel/modulos/${m.id}`).send({
       preguntas: [
         {
           enunciado: '¿Cuál?',
@@ -212,63 +215,63 @@ describe('módulos y preguntas', () => {
       ],
     });
     expect(dos.status).toBe(400);
-    const una = await instructor
+    const una = await editor
       .patch(`/api/panel/modulos/${m.id}`)
       .send({ preguntas: [{ enunciado: '¿Cuál?', opciones: [{ texto: 'A', correcta: true }] }] });
     expect(una.status).toBe(400);
   });
 
   it('lista y reordena los módulos de cada curso por separado', async () => {
-    const instructor = await comoInstructor();
+    const editor = await comoEditor();
     const curso = await cursoDePrueba();
     const [a, b, c] = [await createModulo({ orden: 1 }), await createModulo({ orden: 2 }), await createModulo({ orden: 3 })];
     const otro = await createCurso({ titulo: 'Otro curso' });
     const x = await createModulo({ curso: otro._id, orden: 1 });
 
-    const lista = await instructor.get('/api/panel/modulos');
+    const lista = await editor.get('/api/panel/modulos');
     expect(lista.body.curso).toMatchObject({ id: curso.id, titulo: 'Curso de prueba' });
     expect(lista.body.cursos.map((k) => k.titulo)).toEqual(['Curso de prueba', 'Otro curso']);
     expect(lista.body.modulos.map((m) => m.id)).toEqual([a.id, b.id, c.id]);
-    const delOtro = await instructor.get(`/api/panel/modulos?curso=${otro.id}`);
+    const delOtro = await editor.get(`/api/panel/modulos?curso=${otro.id}`);
     expect(delOtro.body.modulos.map((m) => m.id)).toEqual([x.id]);
 
-    const res = await instructor.post('/api/panel/modulos/orden').send({ curso: curso.id, ids: [c.id, a.id, b.id] });
+    const res = await editor.post('/api/panel/modulos/orden').send({ curso: curso.id, ids: [c.id, a.id, b.id] });
     expect(res.status).toBe(200);
     expect(res.body.modulos.map((m) => [m.id, m.orden])).toEqual([
       [c.id, 1],
       [a.id, 2],
       [b.id, 3],
     ]);
-    expect((await instructor.post('/api/panel/modulos/orden').send({ curso: curso.id, ids: [c.id, a.id] })).status).toBe(400);
+    expect((await editor.post('/api/panel/modulos/orden').send({ curso: curso.id, ids: [c.id, a.id] })).status).toBe(400);
     // Un módulo de otro curso no se puede mezclar.
-    expect((await instructor.post('/api/panel/modulos/orden').send({ curso: curso.id, ids: [c.id, a.id, b.id, x.id] })).status).toBe(400);
+    expect((await editor.post('/api/panel/modulos/orden').send({ curso: curso.id, ids: [c.id, a.id, b.id, x.id] })).status).toBe(400);
   });
 
   it('mueve un módulo a otro curso: queda al final y el curso de origen se renumera', async () => {
-    const instructor = await comoInstructor();
+    const editor = await comoEditor();
     const [a, b, c] = [await createModulo({ orden: 1 }), await createModulo({ orden: 2 }), await createModulo({ orden: 3 })];
     const otro = await createCurso();
     await createModulo({ curso: otro._id, orden: 1 });
 
-    const movido = await instructor.patch(`/api/panel/modulos/${b.id}`).send({ curso: otro.id });
+    const movido = await editor.patch(`/api/panel/modulos/${b.id}`).send({ curso: otro.id });
     expect(movido.status).toBe(200);
     expect(movido.body.modulo).toMatchObject({ curso: otro.id, orden: 2 });
     expect((await Modulo.findById(a.id)).orden).toBe(1);
     expect((await Modulo.findById(c.id)).orden).toBe(2);
-    expect((await instructor.patch(`/api/panel/modulos/${b.id}`).send({ curso: '0123456789abcdef01234567' })).status).toBe(404);
+    expect((await editor.patch(`/api/panel/modulos/${b.id}`).send({ curso: '0123456789abcdef01234567' })).status).toBe(404);
   });
 
   it('sin cursos, la lista de módulos viene vacía', async () => {
-    const instructor = await comoInstructor();
-    expect((await instructor.get('/api/panel/modulos')).body).toMatchObject({ curso: null, cursos: [], modulos: [] });
+    const editor = await comoEditor();
+    expect((await editor.get('/api/panel/modulos')).body).toMatchObject({ curso: null, cursos: [], modulos: [] });
   });
 
   it('solo un admin elimina módulos; se borra el avance y se renumera su curso', async () => {
     const [a, b] = [await createModulo({ orden: 1 }), await createModulo({ orden: 2 })];
     const alumno = await createUser();
     await Progreso.create({ usuario: alumno._id, modulo: a._id, aprobado_en: new Date() });
-    const instructor = await comoInstructor();
-    expect((await instructor.delete(`/api/panel/modulos/${a.id}`)).status).toBe(403);
+    const editor = await comoEditor();
+    expect((await editor.delete(`/api/panel/modulos/${a.id}`)).status).toBe(403);
     const admin = await comoAdmin();
     expect((await admin.delete(`/api/panel/modulos/${a.id}`)).status).toBe(204);
     expect(await Progreso.countDocuments()).toBe(0);
@@ -307,10 +310,10 @@ describe('videos con Bunny Stream', () => {
     const fake = fakeBunnyFetch();
     const cfg = testConfig(env);
     const { app: appB } = makeApp(env, { bunny: createBunnyService(cfg, { fetchImpl: fake.fetchImpl }) });
-    const instructor = agentAs(appB, cfg, await createUser({ rol: 'instructor', acceso: false }));
+    const editor = agentAs(appB, cfg, await createUser({ rol: 'editor', acceso: false }));
     const m = await createModulo({ orden: 3, titulo: 'Marcha atrás', video: { proveedor: 'ninguno' }, publicado: false });
 
-    const subida = await instructor.post(`/api/panel/modulos/${m.id}/video/subida`);
+    const subida = await editor.post(`/api/panel/modulos/${m.id}/video/subida`);
     expect(subida.status).toBe(201);
     expect(subida.body.subida.endpoint).toBe('https://video.bunnycdn.com/tusupload');
     expect(subida.body.subida.headers).toMatchObject({ VideoId: subida.body.bunny_id, LibraryId: '777' });
@@ -321,7 +324,7 @@ describe('videos con Bunny Stream', () => {
 
     // Bunny terminó de codificar.
     Object.assign(fake.videos.get(subida.body.bunny_id), { status: 4, length: 612.4, thumbnailFileName: 'thumbnail.jpg' });
-    const sync = await instructor.post(`/api/panel/modulos/${m.id}/video/sincronizar`);
+    const sync = await editor.post(`/api/panel/modulos/${m.id}/video/sincronizar`);
     expect(sync.body.modulo.video).toMatchObject({
       estado: 'listo',
       duracion_segundos: 612,
@@ -368,7 +371,7 @@ describe('videos con Bunny Stream', () => {
     fake.videos.set(g(4), { guid: g(4), title: '01 Defensivo.mp4', status: 4, length: 80 });
     const cfg = testConfig(env);
     const { app: appB } = makeApp(env, { bunny: createBunnyService(cfg, { fetchImpl: fake.fetchImpl }) });
-    const instructor = agentAs(appB, cfg, await createUser({ rol: 'instructor', acceso: false }));
+    const editor = agentAs(appB, cfg, await createUser({ rol: 'editor', acceso: false }));
     const curso = await cursoDePrueba();
     const intro = await createModulo({ orden: 1, titulo: 'Introducción', video: { proveedor: 'ninguno' }, publicado: false });
     const via = await createModulo({ orden: 2, titulo: 'Vía pública', video: { proveedor: 'ninguno' }, publicado: false, preguntas: [] });
@@ -381,7 +384,7 @@ describe('videos con Bunny Stream', () => {
       video: { proveedor: 'bunny', bunny_id: g(4), estado: 'listo', duracion_segundos: 80 },
     });
 
-    const propuesta = await instructor.get(`/api/panel/bunny/asignacion?curso=${curso.id}`);
+    const propuesta = await editor.get(`/api/panel/bunny/asignacion?curso=${curso.id}`);
     expect(propuesta.status).toBe(200);
     expect(propuesta.body.curso).toMatchObject({ id: curso.id });
     expect(propuesta.body.videos.map((v) => v.titulo)).toEqual([
@@ -405,19 +408,19 @@ describe('videos con Bunny Stream', () => {
 
     // Un video repetido se rechaza sin escribir nada.
     const p = propuesta.body.propuesta;
-    const repetida = await instructor
+    const repetida = await editor
       .post('/api/panel/bunny/asignacion')
       .send({ curso: curso.id, asignaciones: [p[1], { ...p[1], modulo_id: via.id }] });
     expect(repetida.status).toBe(400);
     expect((await Modulo.findById(intro.id)).video.proveedor).toBe('ninguno');
     // Tampoco se asigna a un módulo de otro curso.
-    const ajeno = await instructor
+    const ajeno = await editor
       .post('/api/panel/bunny/asignacion')
       .send({ curso: curso.id, asignaciones: [{ ...p[1], modulo_id: defensivo.id }] });
     expect(ajeno.status).toBe(404);
-    expect((await instructor.post('/api/panel/bunny/asignacion').send({ asignaciones: p })).status).toBe(400);
+    expect((await editor.post('/api/panel/bunny/asignacion').send({ asignaciones: p })).status).toBe(400);
 
-    const aplicada = await instructor.post('/api/panel/bunny/asignacion').send({ curso: curso.id, asignaciones: p });
+    const aplicada = await editor.post('/api/panel/bunny/asignacion').send({ curso: curso.id, asignaciones: p });
     expect(aplicada.body).toEqual({ asignados: 3, creados: 1, omitidos: 1 });
     expect((await Modulo.findById(intro.id)).video).toMatchObject({
       proveedor: 'bunny',
@@ -431,21 +434,21 @@ describe('videos con Bunny Stream', () => {
     expect((await Modulo.findById(defensivo.id)).video.bunny_id).toBe(g(4));
 
     // Volver a pedir la propuesta conserva lo asignado.
-    const otra = await instructor.get(`/api/panel/bunny/asignacion?curso=${curso.id}`);
+    const otra = await editor.get(`/api/panel/bunny/asignacion?curso=${curso.id}`);
     expect(otra.body.propuesta.map((x) => x.motivo)).toEqual(['otro_curso', 'actual', 'actual', 'actual']);
 
     // Publicar los listos de este curso: el que sigue procesándose queda en borrador.
     await createModulo({ curso: otro._id, orden: 2, publicado: false });
-    const publicar = await instructor.post('/api/panel/modulos/publicar-listos').send({ curso: curso.id });
+    const publicar = await editor.post('/api/panel/modulos/publicar-listos').send({ curso: curso.id });
     expect(publicar.body).toEqual({ publicados: 2 });
     expect((await Modulo.findById(nuevo._id)).publicado).toBe(false);
     expect(await Modulo.countDocuments({ curso: otro._id, publicado: false })).toBe(1);
   });
 
   it('sin claves de Bunny, la subida avisa que falta configurarlo', async () => {
-    const instructor = await comoInstructor();
+    const editor = await comoEditor();
     const m = await createModulo();
-    const res = await instructor.post(`/api/panel/modulos/${m.id}/video/subida`);
+    const res = await editor.post(`/api/panel/modulos/${m.id}/video/subida`);
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe('bunny_no_configurado');
   });
@@ -461,7 +464,7 @@ describe('alumnos y su avance', () => {
     await darAcceso(lucia, { curso: otro, dias: -3 });
     await createUser({ nombre: 'Martín', acceso: false });
     const pedro = await createUser({ nombre: 'Pedro', curso: otro });
-    await createUser({ rol: 'instructor', nombre: 'Instructora', acceso: false });
+    await createUser({ rol: 'editor', nombre: 'Editora', acceso: false });
     await Progreso.create({
       usuario: lucia._id,
       modulo: m1._id,
@@ -473,30 +476,30 @@ describe('alumnos y su avance', () => {
     });
     await Progreso.create({ usuario: pedro._id, modulo: d1._id, aprobado_en: new Date() });
 
-    const instructor = await comoInstructor();
-    const lista = await instructor.get(`/api/panel/alumnos?curso=${curso.id}`);
+    const editor = await comoEditor();
+    const lista = await editor.get(`/api/panel/alumnos?curso=${curso.id}`);
     expect(lista.body).toMatchObject({ total: 1, modulos_publicados: 2, curso: { id: curso.id } });
     expect(lista.body.cursos).toHaveLength(2);
     const fila = lista.body.alumnos[0];
     expect(fila).toMatchObject({ nombre: 'Lucía', avance: { aprobados: 1 }, acceso: { motivo: 'acceso_activo' } });
 
     // Todos los alumnos (también los que no compraron este curso).
-    const todos = await instructor.get(`/api/panel/alumnos?curso=${curso.id}&todos=1`);
+    const todos = await editor.get(`/api/panel/alumnos?curso=${curso.id}&todos=1`);
     expect(todos.body.alumnos.map((a) => [a.nombre, a.acceso.motivo]).sort()).toEqual([
       ['Lucía', 'acceso_activo'],
       ['Martín', 'sin_compra'],
       ['Pedro', 'sin_compra'],
     ]);
-    const busqueda = await instructor.get(`/api/panel/alumnos?curso=${curso.id}&todos=1&buscar=mart`);
+    const busqueda = await editor.get(`/api/panel/alumnos?curso=${curso.id}&todos=1&buscar=mart`);
     expect(busqueda.body.alumnos.map((a) => a.nombre)).toEqual(['Martín']);
 
-    const delOtro = await instructor.get(`/api/panel/alumnos?curso=${otro.id}`);
+    const delOtro = await editor.get(`/api/panel/alumnos?curso=${otro.id}`);
     expect(delOtro.body.alumnos.map((a) => [a.nombre, a.acceso.motivo, a.avance.aprobados]).sort()).toEqual([
       ['Lucía', 'acceso_expirado', 0],
       ['Pedro', 'acceso_activo', 1],
     ]);
 
-    const detalle = await instructor.get(`/api/panel/alumnos/${lucia.id}`);
+    const detalle = await editor.get(`/api/panel/alumnos/${lucia.id}`);
     expect(detalle.body.alumno).toMatchObject({ nombre: 'Lucía' });
     expect(detalle.body.cursos.map((c) => [c.curso.titulo, c.acceso.motivo])).toEqual([
       ['Curso de prueba', 'acceso_activo'],

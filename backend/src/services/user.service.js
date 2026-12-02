@@ -12,7 +12,14 @@ function getDummyHash(rounds) {
 export function createUserService(config) {
   return {
     async registerLocal({ nombre, email, password }) {
-      const existing = await User.exists({ email }).setOptions({ sanitizeFilter: true });
+      const existing = await User.findOne({ email }).select('pendiente_activacion').setOptions({ sanitizeFilter: true }).lean();
+      if (existing?.pendiente_activacion) {
+        throw new HttpError(
+          409,
+          'Ya tenés una cuenta: te anotó tu instructor. Activala con el enlace que te mandamos por email o pedí uno nuevo en «¿Olvidaste tu contraseña?».',
+          { code: 'cuenta_invitada' },
+        );
+      }
       if (existing) {
         throw new HttpError(409, 'Ya existe una cuenta con ese email. Probá iniciar sesión.', { code: 'email_en_uso' });
       }
@@ -38,8 +45,16 @@ export function createUserService(config) {
       const user = await User.findOne({ email }).select('+password_hash').setOptions({ sanitizeFilter: true });
       if (!user?.password_hash) {
         await bcrypt.compare(password, getDummyHash(config.bcryptRounds));
-        if (user) {
+        if (user?.google_id) {
           throw new HttpError(401, 'Esta cuenta se creó con Google. Usá «Continuar con Google».', { code: 'usar_google' });
+        }
+        if (user) {
+          // Cuenta que creó un instructor al anotar a la persona: todavía no eligió su contraseña.
+          throw new HttpError(
+            401,
+            'Todavía no activaste tu cuenta. Usá el enlace del email de invitación o pedí uno nuevo en «¿Olvidaste tu contraseña?».',
+            { code: 'cuenta_sin_activar' },
+          );
         }
         throw new HttpError(401, 'Email o contraseña incorrectos.', { code: 'credenciales_invalidas' });
       }
@@ -80,6 +95,9 @@ export function createUserService(config) {
         }
         byEmail.google_id = googleId;
         if (!byEmail.proveedores.includes('google')) byEmail.proveedores.push('google');
+        // Una cuenta que creó un instructor queda activada al entrar con Google (que verificó el email).
+        byEmail.pendiente_activacion = false;
+        if (!byEmail.privacidad?.aceptada_en) byEmail.privacidad = { version: config.privacyPolicyVersion, aceptada_en: now };
         byEmail.ultimo_login = now;
         await byEmail.save();
         return byEmail;

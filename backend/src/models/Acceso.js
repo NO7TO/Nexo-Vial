@@ -1,15 +1,15 @@
 import mongoose from 'mongoose';
 
 /**
- * Acceso de una persona a un curso: vence en `fecha_expiracion`. Cada pago aprobado lo extiende
- * los días del curso; un admin también lo puede dar o quitar desde el panel.
+ * Acceso de una persona a un curso: vence en `fecha_expiracion`. Cada pago aprobado (o cupo que le
+ * asigna un instructor) lo extiende los días del curso; un admin también lo puede dar o quitar.
  */
 const accesoSchema = new mongoose.Schema(
   {
     usuario: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     curso: { type: mongoose.Schema.Types.ObjectId, ref: 'Curso', required: true },
     fecha_expiracion: { type: Date, required: true },
-    origen: { type: String, enum: ['pago', 'manual', 'migracion'], default: 'manual' },
+    origen: { type: String, enum: ['pago', 'instructor', 'manual', 'migracion'], default: 'manual' },
   },
   {
     collection: 'accesos',

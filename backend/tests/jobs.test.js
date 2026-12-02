@@ -43,8 +43,8 @@ describe('tarea nocturna: accesos vencidos', () => {
     // Venció hace mucho, pero sigue ingresando (por ejemplo, a cursos gratis): no se elimina.
     const activo = await crear('activo@x.com', { ultimo_login: addDays(now, -2) });
     await acceso(activo, -400);
-    const instructor = await crear('instructor@x.com', { rol: 'instructor' });
-    await acceso(instructor, -400);
+    const editor = await crear('instructor@x.com', { rol: 'editor' });
+    await acceso(editor, -400);
 
     const modulo = await Modulo.create({ titulo: 'Módulo', orden: 1, curso: otro._id });
     await Progreso.create({ usuario: viejo._id, modulo: modulo._id });

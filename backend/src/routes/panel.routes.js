@@ -1,7 +1,20 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { Acceso, Curso, Modulo, Progreso, Pago, User, ROLES, faltantesParaPublicar, videoListo } from '../models/index.js';
+import {
+  Acceso,
+  Curso,
+  Modulo,
+  Progreso,
+  Pago,
+  User,
+  Vinculo,
+  ROLES,
+  STAFF_ROLES,
+  faltantesParaPublicar,
+  videoListo,
+} from '../models/index.js';
+import { cuposPorCurso } from '../services/instructor.service.js';
 import { requireRole } from '../middleware/auth.js';
 import { validate, validateObjectId } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
@@ -87,6 +100,16 @@ const usuarioPatch = z.object({
 });
 
 const restablecerSchema = z.object({ enviar: z.boolean().optional().default(false) });
+
+const cuposSchema = z.object({
+  curso: z.string().regex(/^[a-f0-9]{24}$/i, { error: 'Elegí un curso.' }),
+  accion: z.enum(['agregar', 'quitar']),
+  cantidad: z.coerce
+    .number()
+    .int({ error: 'Ingresá una cantidad entera.' })
+    .min(1, { error: 'La cantidad tiene que ser al menos 1.' })
+    .max(500, { error: 'Como máximo 500 por vez.' }),
+});
 
 const cursoCampos = {
   titulo,
@@ -203,9 +226,9 @@ const listaCursos = async () =>
     publicado: c.publicado,
   }));
 
-export function createPanelRouter({ config, storage, bunny, passwords, mailer, logger }) {
+export function createPanelRouter({ config, storage, bunny, passwords, mailer, instructores, logger }) {
   const router = Router();
-  const staff = requireRole('instructor', 'admin');
+  const staff = requireRole(...STAFF_ROLES);
   const admin = requireRole('admin');
   const ctx = (req) => ({ storage, baseUrl: resolveBaseUrl(req, config) });
 
@@ -716,10 +739,12 @@ export function createPanelRouter({ config, storage, bunny, passwords, mailer, l
   router.get('/alumnos/:id', validateObjectId(), async (req, res) => {
     const alumno = await User.findById(req.params.id).lean();
     if (!alumno) throw new HttpError(404, 'No encontramos ese usuario.', { code: 'usuario_no_encontrado' });
-    const [cursos, accesos, progresos] = await Promise.all([
+    const [cursos, accesos, progresos, anotadoPor, comoInstructor] = await Promise.all([
       Curso.find({}).sort({ orden: 1, creado_en: 1 }).lean(),
       accesosDe(alumno._id),
       Progreso.find({ usuario: alumno._id }).lean(),
+      Vinculo.find({ alumno: alumno._id }).populate('instructor', 'nombre').populate('cursos', 'titulo').lean(),
+      alumno.rol === 'instructor' ? Promise.all([cuposPorCurso(alumno._id), Vinculo.countDocuments({ instructor: alumno._id })]) : null,
     ]);
     const visibles = cursos.filter((c) => c.publicado || accesos.has(String(c._id)));
     const modulos = await Modulo.find({ curso: { $in: visibles.map((c) => c._id) }, publicado: true })
@@ -728,6 +753,22 @@ export function createPanelRouter({ config, storage, bunny, passwords, mailer, l
     res.json({
       alumno: serializeUsuario(alumno),
       email_habilitado: mailer.enabled,
+      // Instructores que lo anotaron (y en qué cursos).
+      anotado_por: anotadoPor
+        .filter((v) => v.instructor)
+        .map((v) => ({ id: String(v.instructor._id), nombre: v.instructor.nombre, cursos: v.cursos.map((c) => c.titulo) })),
+      // Si es instructor: sus cupos por curso y cuántos alumnos anotó.
+      instructor: comoInstructor
+        ? {
+            alumnos: comoInstructor[1],
+            cupos: cursos
+              .filter((c) => comoInstructor[0][String(c._id)] || (c.publicado && !c.gratis))
+              .map((c) => ({
+                curso: { id: String(c._id), titulo: c.titulo, publicado: c.publicado },
+                ...(comoInstructor[0][String(c._id)] ?? { disponibles: 0, asignados: 0 }),
+              })),
+          }
+        : null,
       cursos: visibles.map((c) => {
         const propios = modulos.filter((m) => String(m.curso) === String(c._id));
         const states = buildCourseState(propios, progresos, { staff: false });
@@ -834,6 +875,26 @@ export function createPanelRouter({ config, storage, bunny, passwords, mailer, l
     const { url, expira_en } = await passwords.crearEnlace(usuario, minutos);
     logger.info('Enlace para restablecer la contraseña generado por un admin', { userId: usuario.id, por: req.user.id });
     return res.json({ url, expira_en });
+  });
+
+  // Cupos de un instructor: agregar (pagados por transferencia, cortesías) o quitar los que no usó.
+  router.post('/usuarios/:id/cupos', admin, validateObjectId(), validate(cuposSchema), async (req, res) => {
+    const instructor = await User.findById(req.params.id);
+    if (!instructor) throw new HttpError(404, 'No encontramos ese usuario.', { code: 'usuario_no_encontrado' });
+    if (instructor.rol !== 'instructor') {
+      throw new HttpError(409, 'Solo los instructores tienen cupos. Cambiale el rol primero.', { code: 'no_es_instructor' });
+    }
+    const curso = await Curso.findById(req.valid.body.curso);
+    if (!curso) throw new HttpError(404, 'No encontramos ese curso.', { code: 'curso_no_encontrado' });
+    const { accion, cantidad } = req.valid.body;
+    if (accion === 'agregar') {
+      const cupos = await instructores.agregarCupos({ instructor, curso, cantidad });
+      logger.info('Cupos agregados por un admin', { instructor: instructor.id, curso: curso.id, cantidad, por: req.user.id });
+      return res.json({ cupos: cupos[curso.id] ?? { disponibles: 0, asignados: 0 }, cambiados: cantidad });
+    }
+    const { quitados, cupos } = await instructores.quitarCupos({ instructor, curso, cantidad });
+    logger.info('Cupos quitados por un admin', { instructor: instructor.id, curso: curso.id, quitados, por: req.user.id });
+    return res.json({ cupos: cupos[curso.id] ?? { disponibles: 0, asignados: 0 }, cambiados: quitados });
   });
 
   router.get('/pagos', admin, async (req, res) => {

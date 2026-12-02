@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { loadDotEnv, loadConfig } from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
-import { User, Modulo, Progreso, Acceso } from '../models/index.js';
+import { User, Modulo, Progreso, Acceso, Cupo, Vinculo } from '../models/index.js';
 import { createLogger } from '../utils/logger.js';
 import { addDays } from '../utils/dates.js';
 import { syncCatalog } from '../services/catalog.service.js';
@@ -67,8 +67,17 @@ async function seedDemoUsers(curso) {
   await upsertDemoUser({ email: 'nuevo@nexovial.local', nombre: 'Martín Suárez' });
   await upsertDemoUser({ email: 'vence@nexovial.local', nombre: 'Acceso por vencer', curso, vence: addDays(now, 5) });
   await upsertDemoUser({ email: 'expirado@nexovial.local', nombre: 'Acceso vencido', curso, vence: addDays(now, -10) });
-  await upsertDemoUser({ email: 'instructor@nexovial.local', nombre: 'Instructor Demo', rol: 'instructor' });
+  const instructor = await upsertDemoUser({ email: 'instructor@nexovial.local', nombre: 'Escuela Demo', rol: 'instructor' });
+  await upsertDemoUser({ email: 'editor@nexovial.local', nombre: 'Editor Demo', rol: 'editor' });
   await upsertDemoUser({ email: 'admin@nexovial.local', nombre: 'Admin Demo', rol: 'admin' });
+
+  // La escuela demo anotó a Lucía (usó un cupo) y le quedan 4 cupos para anotar a otros alumnos.
+  if (!(await Cupo.exists({ instructor: instructor._id }))) {
+    const base = { instructor: instructor._id, curso: curso._id, dias_acceso: curso.dias_acceso ?? config.accessDays, origen: 'admin' };
+    await Cupo.create({ ...base, estado: 'asignado', alumno: alumno._id, asignado_en: now });
+    await Cupo.insertMany(Array.from({ length: 4 }, () => ({ ...base })));
+    await Vinculo.updateOne({ instructor: instructor._id, alumno: alumno._id }, { $addToSet: { cursos: curso._id } }, { upsert: true });
+  }
 
   // La alumna demo ya aprobó el primer módulo y vio el video del segundo.
   const [primero, segundo] = await Modulo.find({ curso: curso._id, publicado: true }).sort({ orden: 1 }).limit(2).lean();
@@ -113,7 +122,8 @@ async function seedDemoUsers(curso) {
   logger.info('  nuevo@nexovial.local       -> alumno registrado que todavía no compró ningún curso');
   logger.info('  vence@nexovial.local       -> acceso que vence en 5 días');
   logger.info('  expirado@nexovial.local    -> acceso vencido');
-  logger.info('  instructor@nexovial.local  -> instructor (panel de módulos y alumnos)');
+  logger.info('  instructor@nexovial.local  -> instructor (escuela): anotó a Lucía y tiene 4 cupos disponibles');
+  logger.info('  editor@nexovial.local      -> editor (panel de módulos, videos y avance de los alumnos)');
   logger.info('  admin@nexovial.local       -> administrador (además cursos, usuarios y pagos)');
 }
 

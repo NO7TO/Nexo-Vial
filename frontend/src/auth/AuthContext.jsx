@@ -48,7 +48,9 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       ...state,
-      isStaff: state.user?.rol === 'instructor' || state.user?.rol === 'admin',
+      // Equipo de Nexo Vial (panel). Los instructores son escuelas que compran para sus alumnos.
+      isStaff: state.user?.rol === 'editor' || state.user?.rol === 'admin',
+      isInstructor: state.user?.rol === 'instructor',
       isAdmin: state.user?.rol === 'admin',
       refresh,
       async login(credentials) {

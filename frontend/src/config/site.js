@@ -29,7 +29,7 @@ export const SITE = {
     identificacionFiscal: '[RUT]', // COMPLETAR
     domicilio: '[Domicilio legal]', // COMPLETAR
     emailPrivacidad: 'pablo.ottonello@nexovial.site',
-    actualizada: '1 de diciembre de 2026',
+    actualizada: '2 de diciembre de 2026',
   },
 };
 

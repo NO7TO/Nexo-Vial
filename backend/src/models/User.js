@@ -4,12 +4,15 @@ export const DEFAULT_ACCESS_DAYS = 90;
 
 /**
  * Roles:
- * - alumno: compra el curso y lo cursa en orden.
- * - instructor: gestiona módulos, videos y preguntas, y ve el avance de los alumnos.
- * - admin: todo lo anterior, más usuarios, roles, pagos y ajustes del curso.
+ * - alumno: cursa los cursos que compró o que le dio un instructor.
+ * - instructor: escuela o instructor de manejo (cliente). Compra accesos para sus alumnos, los anota
+ *   y ve el avance de ellos en esos cursos. No edita el contenido ni ve los cursos sin comprarlos.
+ * - editor: equipo de Nexo Vial; gestiona módulos, videos y preguntas, y ve el avance de todos.
+ *   (Hasta diciembre de 2026 este rol se llamaba «instructor»: ver migrations.js.)
+ * - admin: todo lo anterior, más cursos, usuarios, roles, cupos y pagos.
  */
-export const ROLES = Object.freeze(['alumno', 'instructor', 'admin']);
-export const STAFF_ROLES = Object.freeze(['instructor', 'admin']);
+export const ROLES = Object.freeze(['alumno', 'instructor', 'editor', 'admin']);
+export const STAFF_ROLES = Object.freeze(['editor', 'admin']);
 
 export const isStaff = (user) => STAFF_ROLES.includes(user?.rol);
 
@@ -30,6 +33,9 @@ const userSchema = new mongoose.Schema(
     fecha_desactivacion: { type: Date, default: null },
 
     ultimo_login: { type: Date, default: null },
+    // Cuenta creada por un instructor al anotar a un alumno: espera que la persona elija su
+    // contraseña con el enlace de la invitación (o que entre con Google).
+    pendiente_activacion: { type: Boolean, default: false },
     // Sube al cambiar la contraseña: invalida las sesiones abiertas (cada sesión lleva su versión).
     sesion_version: { type: Number, default: 0 },
     // Enlace para restablecer la contraseña: se guarda solo el hash del token (un solo uso, vence).

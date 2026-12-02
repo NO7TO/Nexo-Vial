@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
@@ -6,8 +6,12 @@ import { useApi } from '../../hooks/useApi.js';
 import { Alert } from '../../components/Alert.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { Spinner } from '../../components/PageLoader.jsx';
+import { EnlaceCopiable } from '../../components/EnlaceCopiable.jsx';
 import { formatDate, formatDateTime, ROL_LABEL } from '../../lib/format.js';
 import { AccesoTag, ConfirmButton, LoadState, MODULO_ESTADO, PanelHead } from './shared.jsx';
+
+// El equipo (editores y admins) ve todos los cursos sin vencimiento: no tiene accesos que gestionar.
+const esStaff = (rol) => rol === 'editor' || rol === 'admin';
 
 /** Acceso a un curso (administradores): sumar días o quitarlo. Para pagos por transferencia, becas o cortesías. */
 function AccesoCurso({ alumno, curso, acceso, onAcceso }) {
@@ -82,16 +86,13 @@ function AccesoCurso({ alumno, curso, acceso, onAcceso }) {
 function EnlaceContrasena({ usuario, emailHabilitado }) {
   const [busy, setBusy] = useState(null);
   const [enlace, setEnlace] = useState(null);
-  const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState(null);
   const [error, setError] = useState(null);
-  const campo = useRef(null);
 
   const pedir = async (enviar) => {
     setBusy(enviar ? 'email' : 'enlace');
     setAviso(null);
     setError(null);
-    setCopiado(false);
     try {
       const r = await api.panel.enlaceContrasena(usuario.id, { enviar });
       if (enviar) {
@@ -104,18 +105,6 @@ function EnlaceContrasena({ usuario, emailHabilitado }) {
       setError(err.message);
     } finally {
       setBusy(null);
-    }
-  };
-
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(enlace.url);
-      setCopiado(true);
-    } catch {
-      // Sin permiso para el portapapeles: queda seleccionado para copiarlo con Ctrl+C.
-      campo.current?.focus();
-      campo.current?.select();
-      setError('No pudimos copiarlo solo: quedó seleccionado, copialo con Ctrl+C (o mantené apretado en el celular).');
     }
   };
 
@@ -142,35 +131,120 @@ function EnlaceContrasena({ usuario, emailHabilitado }) {
         <p className="muted">El envío por email no está configurado en el servidor: generá el enlace y mandáselo vos.</p>
       ) : null}
       {enlace ? (
-        <div className="reset-link">
-          <label className="field__label" htmlFor="enlace-contrasena">
-            Enlace para {usuario.nombre}
-          </label>
-          <div className="reset-link__row">
-            <input
-              id="enlace-contrasena"
-              ref={campo}
-              className="field__input field__input--sm"
-              value={enlace.url}
-              readOnly
-              onFocus={(e) => e.target.select()}
-            />
-            <button type="button" className="btn btn--primary btn--sm" onClick={copiar}>
-              <Icon name={copiado ? 'check' : 'clipboard'} /> {copiado ? 'Copiado' : 'Copiar'}
-            </button>
-          </div>
+        <EnlaceCopiable id="enlace-contrasena" label={`Enlace para ${usuario.nombre}`} url={enlace.url}>
           <p className="muted">
             Mandáselo solo a esa persona, por WhatsApp o por email (vence el {formatDateTime(enlace.expira_en)}): quien tenga el enlace
             puede cambiar la contraseña.
           </p>
-        </div>
+        </EnlaceCopiable>
       ) : null}
     </div>
   );
 }
 
-/** Acciones de administración sobre un usuario: rol, estado de la cuenta y contraseña. */
-function Gestion({ usuario, onUsuario, emailHabilitado }) {
+/**
+ * Cupos de un instructor (escuela): cuántos tiene disponibles y usados por curso. El admin agrega
+ * cupos pagados por transferencia (o de cortesía) y puede quitar los que no se usaron.
+ */
+function CuposInstructor({ usuario, datos, onCupos }) {
+  const opciones = datos.cupos.filter((c) => c.curso.publicado);
+  const [curso, setCurso] = useState(opciones[0]?.curso.id ?? '');
+  const [cantidad, setCantidad] = useState('10');
+  const [busy, setBusy] = useState(null);
+  const [aviso, setAviso] = useState(null);
+  const [error, setError] = useState(null);
+  const n = Number(cantidad);
+  const valida = Number.isInteger(n) && n >= 1 && n <= 500;
+
+  const cambiar = async (accion) => {
+    setBusy(accion);
+    setAviso(null);
+    setError(null);
+    try {
+      const r = await api.panel.cuposInstructor(usuario.id, { curso, accion, cantidad: n });
+      onCupos(curso, r.cupos);
+      const titulo = datos.cupos.find((c) => c.curso.id === curso)?.curso.titulo;
+      setAviso(
+        accion === 'agregar'
+          ? `Agregamos ${r.cambiados === 1 ? '1 cupo' : `${r.cambiados} cupos`} de «${titulo}».`
+          : r.cambiados
+            ? `Quitamos ${r.cambiados === 1 ? '1 cupo disponible' : `${r.cambiados} cupos disponibles`} de «${titulo}».`
+            : 'No había cupos disponibles para quitar.',
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="manage manage--below">
+      <h3>Cupos para sus alumnos</h3>
+      <p className="muted">
+        {datos.alumnos === 1 ? 'Anotó a 1 alumno.' : `Anotó a ${datos.alumnos} alumnos.`} Cada alumno que anota en un curso usa un cupo.
+        Agregá cupos cuando pague por transferencia (o de cortesía).
+      </p>
+      {datos.cupos.length ? (
+        <ul className="cupos-admin">
+          {datos.cupos.map((c) => (
+            <li key={c.curso.id}>
+              <span>{c.curso.titulo}</span>
+              <span className="muted">
+                <strong>{c.disponibles}</strong> {c.disponibles === 1 ? 'disponible' : 'disponibles'} · {c.asignados}{' '}
+                {c.asignados === 1 ? 'usado' : 'usados'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {aviso ? <Alert tone="success">{aviso}</Alert> : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {opciones.length ? (
+        <div className="manage__row">
+          <label className="sr-only" htmlFor="cupos-curso">
+            Curso
+          </label>
+          <select id="cupos-curso" className="field__input field__input--sm" value={curso} onChange={(e) => setCurso(e.target.value)}>
+            {opciones.map((c) => (
+              <option key={c.curso.id} value={c.curso.id}>
+                {c.curso.titulo}
+              </option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="cupos-cantidad">
+            Cantidad de cupos
+          </label>
+          <input
+            id="cupos-cantidad"
+            className="field__input field__input--sm"
+            type="number"
+            min={1}
+            max={500}
+            value={cantidad}
+            onChange={(e) => setCantidad(e.target.value)}
+          />
+          <button type="button" className="btn btn--primary btn--sm" disabled={!valida || Boolean(busy)} onClick={() => cambiar('agregar')}>
+            {busy === 'agregar' ? <Spinner /> : <Icon name="plus" />} Agregar cupos
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm btn--danger-ghost"
+            disabled={!valida || Boolean(busy)}
+            onClick={() => cambiar('quitar')}
+          >
+            Quitar disponibles
+          </button>
+        </div>
+      ) : (
+        <p className="muted">Todavía no hay cursos publicados con precio.</p>
+      )}
+    </div>
+  );
+}
+
+/** Acciones de administración sobre un usuario: rol, estado de la cuenta, contraseña y (instructores) cupos. */
+function Gestion({ usuario, onUsuario, emailHabilitado, instructor, onCupos }) {
   const { user } = useAuth();
   const [rol, setRol] = useState(usuario.rol);
   const [busy, setBusy] = useState(false);
@@ -203,7 +277,10 @@ function Gestion({ usuario, onUsuario, emailHabilitado }) {
       <div className="manage-grid">
         <div className="manage">
           <h3>Rol</h3>
-          <p className="muted">Instructores: gestionan módulos y ven el avance. Administradores: además cursos, usuarios y pagos.</p>
+          <p className="muted">
+            Instructores: escuelas que compran accesos y anotan a sus alumnos. Editores: gestionan módulos y ven el avance. Administradores:
+            además cursos, usuarios y pagos.
+          </p>
           <div className="manage__row">
             <label className="sr-only" htmlFor="rol">
               Rol
@@ -259,6 +336,7 @@ function Gestion({ usuario, onUsuario, emailHabilitado }) {
         </div>
       </div>
 
+      {usuario.rol === 'instructor' && instructor ? <CuposInstructor usuario={usuario} datos={instructor} onCupos={onCupos} /> : null}
       <EnlaceContrasena usuario={usuario} emailHabilitado={emailHabilitado} />
     </section>
   );
@@ -328,11 +406,11 @@ function CursoDelAlumno({ item, alumno, gestionar, onAcceso }) {
       </div>
       <p className="muted">
         {aprobados} de {modulos.length} módulos aprobados
-        {acceso?.fecha_expiracion && alumno.rol === 'alumno'
+        {acceso?.fecha_expiracion && !esStaff(alumno.rol)
           ? ` · ${acceso.tiene_acceso ? 'vence' : 'venció'} el ${formatDate(acceso.fecha_expiracion)}`
           : ''}
       </p>
-      {gestionar && alumno.rol === 'alumno' && !curso.gratis ? (
+      {gestionar && !esStaff(alumno.rol) && !curso.gratis ? (
         <AccesoCurso alumno={alumno} curso={curso} acceso={acceso} onAcceso={onAcceso} />
       ) : null}
       <details className="student-course__modules" open={conActividad}>
@@ -376,7 +454,7 @@ export default function Alumno() {
             <dt>Cuenta</dt>
             <dd>{alumno.activo ? 'Activa' : <span className="tag tag--muted">Desactivada</span>}</dd>
           </div>
-          {alumno.rol === 'alumno' ? (
+          {!esStaff(alumno.rol) ? (
             <div>
               <dt>Cursos con acceso vigente</dt>
               <dd>{conAcceso}</dd>
@@ -390,6 +468,19 @@ export default function Alumno() {
             <dt>Último ingreso</dt>
             <dd>{alumno.ultimo_login ? formatDateTime(alumno.ultimo_login) : '—'}</dd>
           </div>
+          {state.data.anotado_por?.length ? (
+            <div>
+              <dt>Lo anotó</dt>
+              <dd>
+                {state.data.anotado_por.map((v) => (
+                  <span key={v.id} className="facts__line">
+                    <Link to={`/panel/alumnos/${v.id}`}>{v.nombre}</Link>
+                    <small className="muted"> · {v.cursos.join(', ')}</small>
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ) : null}
         </dl>
       </section>
 
@@ -397,7 +488,14 @@ export default function Alumno() {
         <Gestion
           usuario={alumno}
           emailHabilitado={state.data.email_habilitado}
+          instructor={state.data.instructor}
           onUsuario={(u) => state.setData((d) => ({ ...d, alumno: u }))}
+          onCupos={(cursoId, cupos) =>
+            state.setData((d) => ({
+              ...d,
+              instructor: { ...d.instructor, cupos: d.instructor.cupos.map((c) => (c.curso.id === cursoId ? { ...c, ...cupos } : c)) },
+            }))
+          }
         />
       ) : null}
 

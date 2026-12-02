@@ -3,26 +3,31 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/index.js';
-import { resetPasswordEmail } from './email.service.js';
+import { activarCuentaEmail, resetPasswordEmail } from './email.service.js';
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 export function createPasswordService({ config, mailer, logger }) {
-  /** Crea un enlace nuevo (invalida el anterior) que vence en `minutos`. */
+  /**
+   * Crea un enlace nuevo (invalida el anterior) que vence en `minutos`. Las cuentas que creó un
+   * instructor y todavía no se activaron van a /activar (misma página, otro texto).
+   */
   async function crearEnlace(user, minutos) {
     const token = crypto.randomBytes(32).toString('base64url');
     const now = new Date();
     user.reset = { hash: sha256(token), expira: new Date(now.getTime() + minutos * 60_000), pedido_en: now };
     await user.save();
+    const ruta = user.pendiente_activacion ? 'activar' : 'restablecer';
     // El token va en el fragmento (#): el navegador no lo manda a ningún servidor, así que no queda
     // en los registros de acceso del hosting ni de proxies intermedios.
-    return { url: `${config.frontendUrl}/restablecer#token=${token}`, expira_en: user.reset.expira };
+    return { url: `${config.frontendUrl}/${ruta}#token=${token}`, expira_en: user.reset.expira };
   }
 
   async function enviarEnlace(user, minutos) {
     const { url, expira_en } = await crearEnlace(user, minutos);
-    await mailer.send({ to: user.email, ...resetPasswordEmail({ nombre: user.nombre, url, minutos }) });
+    const plantilla = user.pendiente_activacion ? activarCuentaEmail : resetPasswordEmail;
+    await mailer.send({ to: user.email, ...plantilla({ nombre: user.nombre, url, minutos }) });
     return { expira_en };
   }
 
@@ -53,6 +58,7 @@ export function createPasswordService({ config, mailer, logger }) {
     async cambiar(user, password) {
       user.password_hash = await bcrypt.hash(password, config.bcryptRounds);
       if (!user.proveedores.includes('local')) user.proveedores.push('local');
+      user.pendiente_activacion = false;
       user.reset = undefined;
       user.sesion_version = (user.sesion_version ?? 0) + 1;
       await user.save();

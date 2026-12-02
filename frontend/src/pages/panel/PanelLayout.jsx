@@ -16,7 +16,7 @@ const LINKS = [
   { to: '/panel/pagos', label: 'Pagos', icon: 'card', admin: true },
 ];
 
-/** Panel de instructores y administradores: navegación lateral y contenido. */
+/** Panel del equipo (editores y administradores): navegación lateral y contenido. */
 export default function PanelLayout() {
   const { user, isAdmin } = useAuth();
   const links = LINKS.filter((l) => isAdmin || !l.admin);

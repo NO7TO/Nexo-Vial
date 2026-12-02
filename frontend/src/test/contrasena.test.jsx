@@ -17,7 +17,7 @@ vi.mock('../api/client.js', async (original) => {
       cambiarContrasena: vi.fn(),
       misCursos: vi.fn(async () => ({ cursos: [] })),
       misPagos: vi.fn(async () => ({ pagos: [] })),
-      panel: { alumno: vi.fn(), enlaceContrasena: vi.fn(), actualizarUsuario: vi.fn() },
+      panel: { alumno: vi.fn(), enlaceContrasena: vi.fn(), actualizarUsuario: vi.fn(), cuposInstructor: vi.fn() },
     },
   };
 });
@@ -314,8 +314,32 @@ describe('Panel: enlace para restablecer la contraseña de otra persona', () => 
     expect(await within(tarjeta).findByText(/Le mandamos el enlace a lucia@example\.com \(vence el /)).toBeInTheDocument();
   });
 
-  it('un instructor no ve la gestión de la cuenta', async () => {
-    conSesion({ ...ANA, rol: 'instructor' });
+  it('un admin agrega cupos a un instructor (escuela) y ve a quién anotó', async () => {
+    const user = userEvent.setup();
+    conSesion({ ...ANA, rol: 'admin' });
+    api.panel.alumno.mockResolvedValue({
+      ...ficha(true),
+      alumno: { ...ficha(true).alumno, rol: 'instructor', nombre: 'Escuela Rueda' },
+      instructor: {
+        alumnos: 3,
+        cupos: [{ curso: { id: 'c1', titulo: 'Manejo Preventivo', publicado: true }, disponibles: 1, asignados: 3 }],
+      },
+    });
+    api.panel.cuposInstructor.mockResolvedValue({ cupos: { disponibles: 11, asignados: 3 }, cambiados: 10 });
+    renderEn('/panel/alumnos/u2');
+
+    const tarjeta = (await screen.findByRole('heading', { name: 'Cupos para sus alumnos' })).closest('.manage');
+    const t = within(tarjeta);
+    expect(t.getByText('Anotó a 3 alumnos.', { exact: false })).toBeInTheDocument();
+    expect(tarjeta).toHaveTextContent('1 disponible · 3 usados');
+    await user.click(t.getByRole('button', { name: /Agregar cupos/ }));
+    expect(api.panel.cuposInstructor).toHaveBeenCalledWith('u2', { curso: 'c1', accion: 'agregar', cantidad: 10 });
+    expect(await t.findByText('Agregamos 10 cupos de «Manejo Preventivo».')).toBeInTheDocument();
+    expect(tarjeta).toHaveTextContent('11 disponibles · 3 usados');
+  });
+
+  it('un editor no ve la gestión de la cuenta', async () => {
+    conSesion({ ...ANA, rol: 'editor' });
     api.panel.alumno.mockResolvedValue(ficha(true));
     renderEn('/panel/alumnos/u2');
     expect(await screen.findByRole('heading', { level: 1, name: 'Lucía Fernández' })).toBeInTheDocument();

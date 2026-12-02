@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Acceso, User, Progreso, Pago } from '../models/index.js';
+import { Acceso, User, Progreso, Pago, Vinculo } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { clearSessionCookie, setSessionCookie } from '../auth/cookies.js';
 import { accountStatus } from '../services/access.service.js';
 import { HttpError } from '../utils/httpError.js';
 import { passwordSchema } from './auth.routes.js';
+import { cuposPorCurso, limpiarInstructoresDe } from '../services/instructor.service.js';
 
 const updateSchema = z.object({
   nombre: z.string().trim().min(2, { error: 'Ingresá tu nombre (mínimo 2 caracteres).' }).max(80),
@@ -28,10 +29,12 @@ export function createAccountRouter({ config, tokens, passwords, limiters, logge
 
   router.get('/export', async (req, res) => {
     const user = await User.findById(req.user._id).lean();
-    const [progresos, pagos, accesos] = await Promise.all([
+    const [progresos, pagos, accesos, comoAlumno, comoInstructor] = await Promise.all([
       Progreso.find({ usuario: req.user._id }).populate('modulo', 'orden titulo').lean(),
       Pago.find({ usuario: req.user._id }).sort({ creado_en: -1 }).populate('curso', 'titulo').lean(),
       Acceso.find({ usuario: req.user._id }).populate('curso', 'titulo').lean(),
+      Vinculo.find({ alumno: req.user._id }).populate('instructor', 'nombre email').populate('cursos', 'titulo').lean(),
+      Vinculo.find({ instructor: req.user._id }).populate('alumno', 'nombre email').populate('cursos', 'titulo').lean(),
     ]);
     res.set('Content-Disposition', 'attachment; filename="nexovial-mis-datos.json"');
     res.json({
@@ -67,7 +70,20 @@ export function createAccountRouter({ config, tokens, passwords, limiters, logge
         metodo: p.metodo,
         creado_en: p.creado_en,
         acceso_hasta: p.acceso_hasta,
+        ...(p.tipo === 'cupos' ? { accesos_comprados: p.cantidad } : {}),
       })),
+      // Instructores que te anotaron (y ven tu avance en esos cursos).
+      instructores: comoAlumno
+        .filter((v) => v.instructor)
+        .map((v) => ({ nombre: v.instructor.nombre, email: v.instructor.email, cursos: v.cursos.map((c) => c.titulo) })),
+      ...(req.user.rol === 'instructor'
+        ? {
+            alumnos_anotados: comoInstructor
+              .filter((v) => v.alumno)
+              .map((v) => ({ nombre: v.alumno.nombre, email: v.alumno.email, cursos: v.cursos.map((c) => c.titulo) })),
+            cupos: await cuposPorCurso(req.user._id),
+          }
+        : {}),
     });
   });
 
@@ -97,6 +113,7 @@ export function createAccountRouter({ config, tokens, passwords, limiters, logge
   router.delete('/', validate(deleteSchema), async (req, res) => {
     await Progreso.deleteMany({ usuario: req.user._id });
     await Acceso.deleteMany({ usuario: req.user._id });
+    await limpiarInstructoresDe([req.user._id]);
     // Los cobros se conservan (obligación contable) pero sin datos personales.
     await Pago.updateMany({ usuario: req.user._id }, { $set: { usuario: null, email: null } });
     await User.deleteOne({ _id: req.user._id });

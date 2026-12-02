@@ -217,11 +217,6 @@
   border-color: var(--blue);
   box-shadow: 0 0 0 4px rgb(4 95 177 / 18%);
 }
-.field__input--sm {
-  width: auto;
-  min-height: 40px;
-  font-size: 0.95rem;
-}
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -680,30 +675,25 @@
 .manage--below {
   margin-top: 16px;
 }
-.reset-link {
+.cupos-admin {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-top: 4px;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
 }
-.reset-link .field__label {
-  margin: 0;
-}
-/* En pantallas angostas el botón «Copiar» baja debajo del enlace. */
-.reset-link__row {
+.cupos-admin li {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tint);
+  font-size: 0.92rem;
 }
-.reset-link__row .field__input {
-  flex: 1 1 240px;
-  width: 100%;
-  min-width: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.88rem;
-}
-.reset-link__row .btn {
-  flex: none;
+.facts__line {
+  display: block;
 }
 .mini-progress {
   display: flex;

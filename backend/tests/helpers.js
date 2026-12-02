@@ -134,6 +134,8 @@ export async function createUser({ rol = 'alumno', acceso = true, dias = 90, cur
     email: `persona${seq}@example.com`,
     rol,
     proveedores: ['local'],
+    // Como las cuentas reales: al registrarse (o entrar con Google) se acepta la política.
+    privacidad: { version: 'test', aceptada_en: new Date() },
     ...data,
   });
   if (acceso) await darAcceso(user, { curso, dias });

@@ -1,4 +1,4 @@
-// Cambia el rol de un usuario (alumno, instructor o admin).
+// Cambia el rol de un usuario (alumno, instructor, editor o admin).
 //   npm run user:role -- persona@escuela.com instructor
 // Alternativa sin terminal: ADMIN_EMAILS en las variables de entorno (ver .env.example).
 import { loadDotEnv, loadConfig } from '../config/env.js';

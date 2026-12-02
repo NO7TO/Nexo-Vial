@@ -51,23 +51,31 @@ const duracion = (minutos) =>
         : `${minutos / 60} horas`
       : `${minutos} minutos`;
 
-/** Email con el enlace para elegir una contraseña nueva (texto y HTML con los colores de la marca). */
-export function resetPasswordEmail({ nombre, url, minutos }) {
-  const saludo = nombre ? `Hola, ${nombre.split(' ')[0]}:` : 'Hola:';
-  const vence = duracion(minutos);
+const primerNombre = (nombre) => (nombre ? nombre.trim().split(/\s+/)[0] : '');
+// Los nombres los escriben las personas: en el asunto, nunca saltos de línea.
+const unaLinea = (t) =>
+  String(t)
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+const FIRMA = 'Nexo Vial · Instituto de Formación Vial';
+
+/**
+ * Email con los colores de la marca: saludo, párrafos, un botón y notas al pie. Devuelve el texto
+ * plano y el HTML (todos los datos se escapan).
+ */
+function emailConBoton({ nombre, parrafos, boton, notas = [] }) {
+  const saludo = nombre ? `Hola, ${primerNombre(nombre)}:` : 'Hola:';
   const text = [
     saludo,
     '',
-    'Recibimos un pedido para restablecer la contraseña de tu cuenta de Nexo Vial.',
-    `Para elegir una contraseña nueva, abrí este enlace (vence en ${vence} y se puede usar una sola vez):`,
+    ...parrafos.flatMap((p) => [p, '']),
+    `${boton.texto}: ${boton.url}`,
     '',
-    url,
-    '',
-    'Si no lo pediste, ignorá este email: tu contraseña no cambia.',
-    '',
-    'Nexo Vial · Instituto de Formación Vial',
+    ...notas.flatMap((n) => [n, '']),
+    FIRMA,
   ].join('\n');
-
+  const parrafo = (t, color = '#24364f', size = 15) =>
+    `<p style="margin:0 0 14px;font-size:${size}px;line-height:1.6;color:${color}">${escapeHtml(t)}</p>`;
   const html = `<!doctype html>
 <html lang="es">
   <body style="margin:0;padding:0;background:#f4f8fc;font-family:Montserrat,Segoe UI,Arial,sans-serif;color:#24364f">
@@ -83,21 +91,89 @@ export function resetPasswordEmail({ nombre, url, minutos }) {
             <tr>
               <td style="padding:28px">
                 <p style="margin:0 0 14px;font-size:16px">${escapeHtml(saludo)}</p>
-                <p style="margin:0 0 14px;font-size:15px;line-height:1.6">Recibimos un pedido para restablecer la contraseña de tu cuenta de Nexo Vial. Para elegir una contraseña nueva, tocá el botón:</p>
+                ${parrafos.map((t) => parrafo(t)).join('\n                ')}
                 <p style="margin:24px 0;text-align:center">
-                  <a href="${escapeHtml(url)}" style="display:inline-block;background:#045fb1;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:12px">Elegir una contraseña nueva</a>
+                  <a href="${escapeHtml(boton.url)}" style="display:inline-block;background:#045fb1;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:12px">${escapeHtml(boton.texto)}</a>
                 </p>
-                <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#56677d">El enlace vence en ${escapeHtml(vence)} y se puede usar una sola vez. Si el botón no funciona, copiá esta dirección en el navegador:<br /><span style="word-break:break-all;color:#045fb1">${escapeHtml(url)}</span></p>
-                <p style="margin:0;font-size:14px;line-height:1.6;color:#56677d">Si no lo pediste, ignorá este email: tu contraseña no cambia.</p>
+                <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#56677d">Si el botón no funciona, copiá esta dirección en el navegador:<br /><span style="word-break:break-all;color:#045fb1">${escapeHtml(boton.url)}</span></p>
+                ${notas.map((t) => parrafo(t, '#56677d', 14)).join('\n                ')}
               </td>
             </tr>
           </table>
-          <p style="margin:16px 0 0;font-size:12px;color:#56677d">Nexo Vial · Instituto de Formación Vial</p>
+          <p style="margin:16px 0 0;font-size:12px;color:#56677d">${FIRMA}</p>
         </td>
       </tr>
     </table>
   </body>
 </html>`;
+  return { text, html };
+}
 
-  return { subject: 'Restablecé tu contraseña de Nexo Vial', text, html };
+/** Email con el enlace para elegir una contraseña nueva. */
+export function resetPasswordEmail({ nombre, url, minutos }) {
+  const vence = duracion(minutos);
+  return {
+    subject: 'Restablecé tu contraseña de Nexo Vial',
+    ...emailConBoton({
+      nombre,
+      parrafos: [
+        'Recibimos un pedido para restablecer la contraseña de tu cuenta de Nexo Vial.',
+        `Para elegir una contraseña nueva, abrí este enlace (vence en ${vence} y se puede usar una sola vez).`,
+      ],
+      boton: { texto: 'Elegir una contraseña nueva', url },
+      notas: ['Si no lo pediste, ignorá este email: tu contraseña no cambia.'],
+    }),
+  };
+}
+
+/** Cuenta creada por un instructor que todavía no se activó y pide un enlace («¿Olvidaste…?»). */
+export function activarCuentaEmail({ nombre, url, minutos }) {
+  return {
+    subject: 'Activá tu cuenta de Nexo Vial',
+    ...emailConBoton({
+      nombre,
+      parrafos: [
+        'Para empezar a usar tu cuenta de Nexo Vial, elegí tu contraseña.',
+        `El enlace vence en ${duracion(minutos)} y se puede usar una sola vez.`,
+      ],
+      boton: { texto: 'Activar mi cuenta', url },
+      notas: ['Si no lo pediste, ignorá este email.'],
+    }),
+  };
+}
+
+/** Invitación: un instructor anotó a una persona que todavía no tenía cuenta. */
+export function invitacionEmail({ nombre, instructor, cursos, url, minutos }) {
+  const lista = cursos.map((c) => `«${c}»`).join(' y ');
+  return {
+    subject: unaLinea(`${instructor} te anotó en Nexo Vial`),
+    ...emailConBoton({
+      nombre,
+      parrafos: [
+        `${instructor} te anotó en ${cursos.length > 1 ? 'los cursos' : 'el curso'} ${lista} de Nexo Vial: lo hacés online, a tu ritmo, desde la computadora o el celular.`,
+        `Para empezar, activá tu cuenta eligiendo una contraseña. El enlace vence en ${duracion(minutos)} y se puede usar una sola vez.`,
+      ],
+      boton: { texto: 'Activar mi cuenta', url },
+      notas: [
+        `${instructor} va a poder ver tu avance en ${cursos.length > 1 ? 'esos cursos' : 'ese curso'}.`,
+        `Si no conocés a ${instructor} o no esperabas este email, ignoralo.`,
+      ],
+    }),
+  };
+}
+
+/** Aviso a alguien que ya tenía cuenta: un instructor le dio acceso a un curso. */
+export function cursoAsignadoEmail({ nombre, instructor, curso, dias, url }) {
+  return {
+    subject: unaLinea(`Tenés acceso a «${curso}»`),
+    ...emailConBoton({
+      nombre,
+      parrafos: [
+        `${instructor} te dio acceso al curso «${curso}» de Nexo Vial por ${dias === 1 ? '1 día' : `${dias} días`}.`,
+        'Entrá con tu cuenta de siempre (el mismo email) y el curso aparece en Mis cursos.',
+      ],
+      boton: { texto: 'Ir al curso', url },
+      notas: [`${instructor} va a poder ver tu avance en ese curso.`],
+    }),
+  };
 }

@@ -104,11 +104,11 @@ export default function Resumen() {
               <li>
                 <span className={`dot ${state.data.integraciones.email ? 'dot--ok' : 'dot--off'}`} aria-hidden="true" />
                 <div>
-                  <strong>Email (contraseñas olvidadas)</strong>
+                  <strong>Email (contraseñas e invitaciones)</strong>
                   <p>
                     {state.data.integraciones.email
-                      ? 'Configurado: «¿Olvidaste tu contraseña?» manda el enlace por email.'
-                      : 'Sin configurar: faltan los datos del correo (SMTP) en el servidor (ver docs/despliegue.md). Mientras tanto, un administrador genera el enlace desde la ficha de la persona y se lo manda.'}
+                      ? 'Configurado: se mandan los enlaces de «¿Olvidaste tu contraseña?» y las invitaciones a los alumnos que anotan los instructores.'
+                      : 'Sin configurar: faltan los datos del correo (SMTP) en el servidor (ver docs/despliegue.md). Mientras tanto, los enlaces se generan en el panel (o en Mis alumnos, los instructores) y se mandan a mano.'}
                   </p>
                 </div>
               </li>

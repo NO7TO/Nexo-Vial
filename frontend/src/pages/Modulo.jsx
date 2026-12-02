@@ -196,7 +196,7 @@ function ModuloView({ id }) {
           {modulo.vista_previa ? (
             <Alert tone="warning" title="Vista previa" className="mb">
               {modulo.publicado
-                ? 'Estás viendo este módulo como instructor.'
+                ? 'Estás viendo este módulo como editor.'
                 : 'Este módulo todavía no está publicado: los alumnos no lo ven. Podés publicarlo desde el panel.'}
             </Alert>
           ) : null}

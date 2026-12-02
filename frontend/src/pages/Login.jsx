@@ -6,7 +6,7 @@ import { FormField } from '../components/FormField.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { Spinner } from '../components/PageLoader.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { safeNext } from '../auth/RequireAuth.jsx';
+import { inicioDe, safeNext } from '../auth/RequireAuth.jsx';
 import { GOOGLE_ERRORS, fieldErrors } from '../lib/errors.js';
 
 export default function Login() {
@@ -27,7 +27,7 @@ export default function Login() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (user) return <Navigate to={next} replace />;
+  if (user) return <Navigate to={params.has('next') ? next : inicioDe(user)} replace />;
 
   const update = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
@@ -42,8 +42,8 @@ export default function Login() {
     setSending(true);
     setMessage(null);
     try {
-      await login(form);
-      navigate(next, { replace: true });
+      const data = await login(form);
+      navigate(params.has('next') ? next : inicioDe(data.user), { replace: true });
     } catch (err) {
       setErrors(fieldErrors(err));
       setMessage(err.message);

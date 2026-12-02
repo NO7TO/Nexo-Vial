@@ -57,8 +57,8 @@ describe('AccessCard', () => {
   });
 
   it('staff: explica que ve todo y enlaza al panel', () => {
-    renderCard({ acceso: { tiene_acceso: true, motivo: 'staff', rol: 'instructor' }, curso });
-    expect(screen.getByText('Acceso de instructor')).toBeInTheDocument();
+    renderCard({ acceso: { tiene_acceso: true, motivo: 'staff', rol: 'editor' }, curso });
+    expect(screen.getByText('Acceso de editor')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'panel' })).toHaveAttribute('href', '/panel');
   });
 

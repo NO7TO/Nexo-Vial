@@ -1,5 +1,6 @@
 import { Acceso, User, Progreso, Pago } from '../models/index.js';
 import { addDays } from '../utils/dates.js';
+import { limpiarInstructoresDe } from '../services/instructor.service.js';
 
 /**
  * Tarea nocturna. Los accesos a cada curso vencen solos (la fecha se compara en cada pedido), así
@@ -29,6 +30,7 @@ export async function processExpiredAccess({ now = new Date(), purgeAfterDays = 
     if (ids.length > 0) {
       await Progreso.deleteMany({ usuario: { $in: ids } });
       await Acceso.deleteMany({ usuario: { $in: ids } });
+      await limpiarInstructoresDe(ids);
       await Pago.updateMany({ usuario: { $in: ids } }, { $set: { usuario: null, email: null } });
       eliminados = (await User.deleteMany({ _id: { $in: ids } })).deletedCount;
     }

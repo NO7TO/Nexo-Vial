@@ -37,7 +37,7 @@ export function formatMoney(monto, moneda = 'UYU') {
   return moneyFormats.get(moneda).format(monto ?? 0);
 }
 
-export const ROL_LABEL = { alumno: 'Alumno', instructor: 'Instructor', admin: 'Administrador' };
+export const ROL_LABEL = { alumno: 'Alumno', instructor: 'Instructor', editor: 'Editor', admin: 'Administrador' };
 
 /** 1500 s → "25 min" · 16200 s → "4 h 30 min" */
 export function formatLongDuration(totalSeconds = 0) {

@@ -52,7 +52,14 @@ describe('¿Olvidaste tu contraseña?', () => {
     expect(guardado.reset.hash).toMatch(/^[a-f0-9]{64}$/);
     expect(JSON.stringify(guardado)).not.toContain(token);
 
-    expect((await verificar(app, token)).body).toEqual({ valido: true, email: DEFAULT_USER.email });
+    expect((await verificar(app, token)).body).toEqual({
+      valido: true,
+      email: DEFAULT_USER.email,
+      nombre: DEFAULT_USER.nombre,
+      activacion: false,
+      requiere_privacidad: false,
+      instructor: null,
+    });
     const agent = request.agent(app);
     const ok = await agent.post('/api/auth/restablecer').send({ token, password: NUEVA });
     expect(ok.status).toBe(200);
@@ -135,7 +142,13 @@ describe('¿Olvidaste tu contraseña?', () => {
   it('una cuenta creada con Google puede crearse una contraseña con el enlace', async () => {
     const mailer = fakeMailer();
     const { app } = makeApp({}, { mailer });
-    await User.create({ nombre: 'Gabi', email: 'g@example.com', google_id: 'g-1', proveedores: ['google'] });
+    await User.create({
+      nombre: 'Gabi',
+      email: 'g@example.com',
+      google_id: 'g-1',
+      proveedores: ['google'],
+      privacidad: { version: 'test', aceptada_en: new Date() },
+    });
     await request(app).post('/api/auth/olvide').send({ email: 'g@example.com' });
     await expect.poll(() => mailer.enviados.length).toBe(1);
     await request(app)
@@ -187,13 +200,15 @@ describe('cambiar la contraseña en Mi cuenta', () => {
 });
 
 describe('panel: enlace para restablecer la contraseña', () => {
-  it('un admin genera el enlace (24 horas) o lo manda por email; un instructor no puede', async () => {
+  it('un admin genera el enlace (24 horas) o lo manda por email; un editor o un instructor no pueden', async () => {
     const mailer = fakeMailer();
     const { app, config } = makeApp({}, { mailer });
     const alumno = await createUser({ email: 'lucia@example.com', nombre: 'Lucía' });
     const admin = agentAs(app, config, await createUser({ rol: 'admin', acceso: false }));
+    const editor = agentAs(app, config, await createUser({ rol: 'editor', acceso: false }));
     const instructor = agentAs(app, config, await createUser({ rol: 'instructor', acceso: false }));
 
+    expect((await editor.post(`/api/panel/usuarios/${alumno.id}/restablecer`).send({})).status).toBe(403);
     expect((await instructor.post(`/api/panel/usuarios/${alumno.id}/restablecer`).send({})).status).toBe(403);
 
     const generado = await admin.post(`/api/panel/usuarios/${alumno.id}/restablecer`).send({});

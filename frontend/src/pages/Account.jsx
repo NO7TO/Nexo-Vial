@@ -70,7 +70,7 @@ function Pagos() {
 function MisAccesos({ isStaff }) {
   const state = useApi((signal) => api.misCursos({ signal }), []);
   if (isStaff) {
-    return <p className="muted">Como instructor o administrador ves todos los cursos, sin vencimiento.</p>;
+    return <p className="muted">Como editor o administrador ves todos los cursos, sin vencimiento.</p>;
   }
   if (state.status === 'loading') return <p className="muted">Cargando tus cursos…</p>;
   if (state.status === 'error' && !state.data) return <Alert tone="danger">{state.error.message}</Alert>;

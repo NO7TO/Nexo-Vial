@@ -31,10 +31,21 @@ const PanelAlumno = lazy(() => import('./pages/panel/Alumno.jsx'));
 const PanelUsuarios = lazy(() => import('./pages/panel/Usuarios.jsx'));
 const PanelPagos = lazy(() => import('./pages/panel/Pagos.jsx'));
 
-const STAFF = ['instructor', 'admin'];
+const InstructorAlumnos = lazy(() => import('./pages/instructor/MisAlumnos.jsx'));
+const InstructorAnotar = lazy(() => import('./pages/instructor/Anotar.jsx'));
+const InstructorCupos = lazy(() => import('./pages/instructor/ComprarCupos.jsx'));
+const InstructorAlumno = lazy(() => import('./pages/instructor/Alumno.jsx'));
+
+const STAFF = ['editor', 'admin'];
+const INSTRUCTOR = ['instructor'];
 const ADMIN = ['admin'];
 
 const privada = (element) => <RequireAuth>{element}</RequireAuth>;
+const soloInstructor = (element) => (
+  <RequireAuth roles={INSTRUCTOR} fallback="/app">
+    {element}
+  </RequireAuth>
+);
 const soloAdmin = (element) => (
   <RequireAuth roles={ADMIN} fallback="/panel">
     {element}
@@ -50,6 +61,7 @@ export default function App() {
         <Route path="registro" element={<Register />} />
         <Route path="olvide" element={<Olvide />} />
         <Route path="restablecer" element={<Restablecer />} />
+        <Route path="activar" element={<Restablecer activar />} />
         <Route path="privacidad" element={<Privacy />} />
         <Route path="cursos/:slug" element={<CursoPublico />} />
 
@@ -58,6 +70,12 @@ export default function App() {
         <Route path="app/modulos/:id" element={privada(<Modulo />)} />
         <Route path="app/pago" element={privada(<Pago />)} />
         <Route path="app/cuenta" element={privada(<Account />)} />
+
+        {/* Instructores (escuelas): compran accesos y anotan a sus alumnos. */}
+        <Route path="instructor" element={soloInstructor(<InstructorAlumnos />)} />
+        <Route path="instructor/anotar" element={soloInstructor(<InstructorAnotar />)} />
+        <Route path="instructor/cupos" element={soloInstructor(<InstructorCupos />)} />
+        <Route path="instructor/alumnos/:id" element={soloInstructor(<InstructorAlumno />)} />
 
         <Route
           path="panel"

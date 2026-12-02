@@ -75,7 +75,9 @@ export default function Usuarios() {
                         <small className="table__sub">{u.email}</small>
                       </td>
                       <td>
-                        <span className={`tag ${u.rol === 'admin' ? 'tag--teal' : u.rol === 'instructor' ? 'tag--green' : ''}`}>
+                        <span
+                          className={`tag ${u.rol === 'admin' ? 'tag--teal' : u.rol === 'editor' ? 'tag--green' : u.rol === 'instructor' ? 'tag--amber' : ''}`}
+                        >
                           {ROL_LABEL[u.rol]}
                         </span>
                       </td>

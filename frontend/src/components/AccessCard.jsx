@@ -40,7 +40,7 @@ export function AccessCard({ acceso, curso }) {
 
   if (acceso.motivo === 'staff') {
     return (
-      <Alert tone="info" title={acceso.rol === 'admin' ? 'Acceso de administrador' : 'Acceso de instructor'}>
+      <Alert tone="info" title={acceso.rol === 'admin' ? 'Acceso de administrador' : 'Acceso de editor'}>
         <p>
           Ves todos los módulos desbloqueados y tu acceso no vence. Los módulos, las preguntas y el avance de los alumnos se gestionan en el{' '}
           <Link to="/panel">panel</Link>.

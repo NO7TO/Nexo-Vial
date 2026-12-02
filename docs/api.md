@@ -11,10 +11,10 @@ Errores con formato uniforme:
 | Código HTTP | `code` habituales |
 | --- | --- |
 | 400 | `datos_invalidos`, `pago_no_corresponde`, `orden_invalido`, `autodegradacion`, `enlace_invalido`, `contrasena_incorrecta` |
-| 401 | `no_autenticado`, `credenciales_invalidas`, `usar_google`, `token_stream_invalido` |
+| 401 | `no_autenticado`, `credenciales_invalidas`, `usar_google`, `cuenta_sin_activar`, `token_stream_invalido` |
 | 403 | `sin_compra`, `acceso_expirado`, `usuario_inactivo`, `modulo_bloqueado`, `sin_permiso`, `origen_no_permitido` |
-| 404 | `curso_no_encontrado`, `modulo_no_encontrado`, `pago_no_encontrado`, `usuario_no_encontrado`, `sin_cursos` |
-| 409 | `email_en_uso`, `video_no_visto`, `video_no_disponible`, `sin_preguntas`, `modulo_incompleto`, `precio_no_definido`, `curso_gratis`, `slug_en_uso`, `curso_con_modulos`, `curso_con_alumnos` |
+| 404 | `curso_no_encontrado`, `modulo_no_encontrado`, `pago_no_encontrado`, `usuario_no_encontrado`, `alumno_no_encontrado`, `sin_cursos` |
+| 409 | `email_en_uso`, `cuenta_invitada`, `cuenta_activa`, `no_es_instructor`, `pago_en_curso`, `video_no_visto`, `video_no_disponible`, `sin_preguntas`, `modulo_incompleto`, `precio_no_definido`, `curso_gratis`, `slug_en_uso`, `curso_con_modulos`, `curso_con_alumnos` |
 | 429 | `demasiadas_solicitudes`, `intento_muy_rapido` |
 | 503 | `pagos_no_disponibles`, `bunny_no_configurado`, `email_no_configurado` |
 
@@ -28,20 +28,20 @@ Los `403` de un módulo (`sin_compra`, `acceso_expirado`, `modulo_bloqueado`…)
 | `POST /api/auth/login` | `{ email, password }` → `{ user, cuenta }` |
 | `POST /api/auth/logout` | `204` |
 | `GET /api/auth/me` | `{ user, cuenta }` o `{ user: null, cuenta: null }` |
-| `GET /api/auth/google` → `/api/auth/google/callback` | Login con Google (OAuth 2.0 + PKCE). Vuelve a `/app` o a `/ingresar?error=…` |
+| `GET /api/auth/google` → `/api/auth/google/callback` | Login con Google (OAuth 2.0 + PKCE). Vuelve a `/app` (los instructores, a `/instructor`) o a `/ingresar?error=…` |
 | `POST /api/auth/olvide` | `{ email }` → `{ ok: true, minutos }` exista o no la cuenta; si existe, le manda el enlace (como máximo uno por minuto). `503 email_no_configurado` sin SMTP |
-| `POST /api/auth/restablecer/verificar` | `{ token }` → `{ valido: true, email }` o `{ valido: false }` |
-| `POST /api/auth/restablecer` | `{ token, password }` → `{ user, cuenta }` con la sesión abierta. Invalida el enlace y cierra las demás sesiones. `400 enlace_invalido` si venció o ya se usó |
+| `POST /api/auth/restablecer/verificar` | `{ token }` → `{ valido: true, email, nombre, activacion, requiere_privacidad, instructor }` o `{ valido: false }`. `activacion`: cuenta creada por un instructor que todavía no se usó (`instructor` es quien la anotó) |
+| `POST /api/auth/restablecer` | `{ token, password, nombre?, acepta_privacidad? }` → `{ user, cuenta }` con la sesión abierta. Invalida el enlace y cierra las demás sesiones. `acepta_privacidad: true` es obligatorio si la cuenta todavía no aceptó la política (las invitadas); `nombre`, solo al activar. `400 enlace_invalido` si venció o ya se usó |
 
-`cuenta` es el estado de la cuenta: `{ rol, activo, staff }`. El acceso es **por curso**.
+`cuenta` es el estado de la cuenta: `{ rol, activo, staff }` (`rol`: `alumno`, `instructor`, `editor` o `admin`; `staff` = editor o admin). El acceso es **por curso**.
 
-El enlace para restablecer la contraseña es `https://tu-dominio/restablecer#token=…` (43 caracteres, un solo uso). El código va en el fragmento (`#`) y la API lo recibe siempre en el cuerpo del pedido, nunca en una URL; en la base se guarda solo su hash SHA-256. Cambiar la contraseña (por enlace, desde Mi cuenta o con `npm run user:password`) cierra todas las sesiones abiertas de esa cuenta.
+El enlace para restablecer la contraseña es `https://tu-dominio/restablecer#token=…` (43 caracteres, un solo uso); el de las cuentas que creó un instructor y todavía no se activaron, `https://tu-dominio/activar#token=…` (vence a los 7 días). El código va en el fragmento (`#`) y la API lo recibe siempre en el cuerpo del pedido, nunca en una URL; en la base se guarda solo su hash SHA-256. Cambiar la contraseña (por enlace, desde Mi cuenta o con `npm run user:password`) cierra todas las sesiones abiertas de esa cuenta.
 
 ## Cursos
 
 Cada curso tiene su nombre, su dirección (`slug`, la que se ve en `/cursos/<slug>`), su descripción, su precio, su moneda y sus días de acceso, y se compra por separado. Un curso marcado como `gratis` se cursa con solo tener cuenta. Precio 0 sin `gratis` significa precio sin definir: no se vende.
 
-El acceso a cada curso es el resultado de **checkAccess** para ese curso: `{ tiene_acceso, motivo, fecha_expiracion, dias_restantes, gratis, rol }`, con `motivo` = `acceso_activo`, `curso_gratis`, `staff` (instructores y admins: siempre tienen acceso), `sin_compra`, `acceso_expirado` o `usuario_inactivo` (cuenta desactivada por un administrador). `GET /api/access` lo devuelve para todos los cursos publicados.
+El acceso a cada curso es el resultado de **checkAccess** para ese curso: `{ tiene_acceso, motivo, fecha_expiracion, dias_restantes, gratis, rol }`, con `motivo` = `acceso_activo`, `curso_gratis`, `staff` (editores y admins: siempre tienen acceso; los instructores no), `sin_compra`, `acceso_expirado` o `usuario_inactivo` (cuenta desactivada por un administrador). `GET /api/access` lo devuelve para todos los cursos publicados.
 
 | Ruta | Descripción |
 | --- | --- |
@@ -73,7 +73,23 @@ Cada pedido exige acceso vigente al curso del módulo. Los módulos se numeran e
 | `POST /api/webhooks/mercadopago` | Notificaciones de Mercado Pago (firma `x-signature`) |
 | `POST /api/webhooks/bunny` | Avisos de Bunny Stream al terminar de procesar un video |
 
-## Panel (instructores y administradores)
+## Instructores (escuelas)
+
+Solo para cuentas con rol `instructor` y activas (`403 usuario_inactivo` si un admin la desactivó).
+
+| Ruta | Descripción |
+| --- | --- |
+| `GET /api/instructor` | `{ cursos: [{ …, se_puede_comprar, cupos_disponibles, cupos_asignados }], alumnos: [{ id, nombre, email, pendiente_activacion, activo, ultimo_login, cursos: [{ id, slug, titulo, acceso, aprobados, total }] }], pagos_en_curso, pagos_habilitados, email_habilitado }`. De cada alumno, solo los cursos en los que lo anotó este instructor |
+| `POST /api/instructor/inscripciones` | `{ curso, alumnos: [{ nombre, email }] }` (hasta 50; los emails repetidos cuentan una vez) → `201 { inscriptos, pendientes, pago, error_pago, pagos_habilitados }`. Usa primero los cupos disponibles; a los que no tienen cupo los paga en ese momento (`pago: { pago_id, url }` de Mercado Pago) y se anotan cuando se aprueba. Cuenta nueva: pendiente de activación, con invitación por email. Cuenta existente: se le suma el curso y se le avisa. En un curso gratis no se usan cupos |
+| `POST /api/instructor/cupos` | `{ curso, cantidad }` (1 a 200) → `201 { pago_id, url }`: compra de accesos para usar más adelante |
+| `POST /api/instructor/pagos/:id/reintentar` | Un pago de cupos rechazado o sin terminar: crea otro con la misma cantidad y los mismos alumnos → `201 { pago_id, url }`. `409 pago_en_curso` si ya se aprobó o está en proceso |
+| `GET /api/instructor/alumnos/:id` | Avance del alumno (módulo por módulo) en los cursos en los que lo anotó. `404 alumno_no_encontrado` si no es suyo |
+| `POST /api/instructor/alumnos/:id/invitacion` | Solo si todavía no activó su cuenta (`409 cuenta_activa`): `{ enviar: true }` reenvía la invitación por email; `{}` devuelve `{ url, expira_en }` para copiarla |
+| `PATCH /api/instructor/alumnos/:id` | `{ nombre?, email? }`: corrige los datos de una cuenta que todavía no se activó; si cambia el email, la invitación anterior deja de servir y se manda una nueva |
+
+Cada cupo es un acceso a un curso: al anotar a un alumno se asigna y le suma los días del curso (si ya tenía acceso vigente, se suman al vencimiento). Los cupos no vencen. Si se reembolsa el pago, se anulan sus cupos y a los alumnos se les descuentan esos días.
+
+## Panel (editores y administradores)
 
 | Ruta | Rol | Descripción |
 | --- | --- | --- |
@@ -94,9 +110,10 @@ Cada pedido exige acceso vigente al curso del módulo. Los módulos se numeran e
 | `PUT/DELETE /api/panel/modulos/:id/video` | staff | Asignar un video existente (`{ bunny_id }`) · quitar el video |
 | `GET /api/panel/bunny/videos?buscar=&pagina=` | staff | Biblioteca de Bunny, indicando qué módulo (y de qué curso) usa cada video |
 | `GET /api/panel/bunny/asignacion?curso=` · `POST /api/panel/bunny/asignacion` | staff | Propuesta para asignar toda la biblioteca a los módulos de un curso · `{ curso, asignaciones: [...] }` la aplica |
-| `GET /api/panel/alumnos?curso=&buscar=&pagina=&todos=1` · `GET /api/panel/alumnos/:id` | staff | Alumnos de un curso con su acceso y avance (con `todos=1`, también los que no lo tienen) · ficha con acceso, avance e intentos en cada curso |
+| `GET /api/panel/alumnos?curso=&buscar=&pagina=&todos=1` · `GET /api/panel/alumnos/:id` | staff | Alumnos de un curso con su acceso y avance (con `todos=1`, también los que no lo tienen) · ficha con acceso, avance e intentos en cada curso, `anotado_por` (instructores que lo anotaron) y, si es instructor, `instructor: { alumnos, cupos }` |
 | `GET /api/panel/usuarios?buscar=&rol=&pagina=` | admin | Todas las cuentas, con `cursos_vigentes` |
 | `PATCH /api/panel/usuarios/:id` | admin | `{ rol?, activo?, acceso?: { accion: 'extender', curso, dias } \| { accion: 'quitar', curso } }` |
+| `POST /api/panel/usuarios/:id/cupos` | admin | Instructores: `{ curso, accion: 'agregar' \| 'quitar', cantidad }` (hasta 500). Agrega cupos (pagos por transferencia, cortesías) o anula los disponibles → `{ cupos: { disponibles, asignados }, cambiados }`. `409 no_es_instructor` |
 | `POST /api/panel/usuarios/:id/restablecer` | admin | Enlace para elegir una contraseña nueva, válido 24 horas: `{}` → `{ url, expira_en }` · `{ enviar: true }` se lo manda por email → `{ enviado: true, email, expira_en }` |
 | `GET /api/panel/pagos` | admin | Últimos 200 pagos, con su curso |
 

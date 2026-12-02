@@ -20,6 +20,10 @@ export function RequireAuth({ children, roles, fallback = '/app' }) {
 
 /** Solo permite volver a rutas internas de la plataforma (evita redirecciones abiertas). */
 export function safeNext(value) {
-  const interna = typeof value === 'string' && (value.startsWith('/app') || value.startsWith('/panel')) && !value.startsWith('//');
+  const interna =
+    typeof value === 'string' && ['/app', '/panel', '/instructor'].some((p) => value.startsWith(p)) && !value.startsWith('//');
   return interna ? value : '/app';
 }
+
+/** Adónde va cada persona al ingresar: los instructores, a sus alumnos; el resto, a sus cursos. */
+export const inicioDe = (user) => (user?.rol === 'instructor' ? '/instructor' : '/app');

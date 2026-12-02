@@ -1,0 +1,242 @@
+/* ===== Área del instructor (escuelas que anotan a sus alumnos) ===== */
+.instructor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.instructor-head p {
+  margin: 0;
+}
+.instructor-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.instructor-section {
+  margin-bottom: 28px;
+}
+.instructor-section > h2,
+.instructor-section__head h2 {
+  margin-bottom: 6px;
+  font-size: 1.25rem;
+}
+.instructor-section > p {
+  margin: 0 0 14px;
+}
+.instructor-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.instructor-section__head h2 {
+  margin: 0;
+}
+.instructor-search {
+  width: min(320px, 100%);
+}
+
+/* Cupos por curso */
+.cupos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cupo-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.cupo-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.cupo-card p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.cupo-card__num {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text);
+}
+.cupo-card__num strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.cupo-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Tabla de alumnos */
+.alumno-cursos {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.alumno-cursos li {
+  display: grid;
+  gap: 4px;
+}
+.alumno-cursos__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.alumno-cursos__avance {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 260px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.alumno-cursos__avance--ancho {
+  max-width: 480px;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+.alumno-cursos__avance .progress {
+  display: block;
+  flex: 1;
+  min-width: 80px;
+}
+.alumno-cursos__avance .progress__bar {
+  display: block;
+}
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.empty-state p {
+  margin: 0;
+}
+
+/* Anotar alumnos */
+.anotar {
+  display: grid;
+  gap: 18px;
+}
+.anotar-filas {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.anotar-fila {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+.anotar-fila .field__label {
+  font-size: 0.85rem;
+}
+.anotar-fila__quitar {
+  margin-top: 26px;
+}
+.anotar-fila__nota {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  font-size: 0.86rem;
+  color: var(--teal-700);
+}
+.anotar-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.anotar-lista textarea {
+  min-height: 140px;
+  font-family: inherit;
+}
+.anotar-resumen {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tint);
+}
+.anotar-resumen p {
+  margin: 0;
+}
+.anotar-resumen__total {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.lista-simple {
+  margin: 8px 0 0;
+  padding-left: 1.2rem;
+}
+
+@media (max-width: 640px) {
+  /* En el celular, cada alumno es una tarjeta en lugar de una fila que obliga a desplazarse. */
+  .table-wrap .table--apilada,
+  .table--apilada tbody,
+  .table--apilada tr,
+  .table--apilada td {
+    display: block;
+    width: 100%;
+  }
+  .table--apilada thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table--apilada tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table--apilada tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .table-wrap .table--apilada td {
+    padding: 4px 0;
+    border: 0;
+  }
+  .anotar-fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .anotar-fila .field:nth-child(2) {
+    grid-column: 1 / 2;
+    grid-row: 2;
+  }
+  .anotar-fila__quitar {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin-top: 0;
+  }
+}

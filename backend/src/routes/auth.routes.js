@@ -5,6 +5,7 @@ import { setSessionCookie, clearSessionCookie } from '../auth/cookies.js';
 import { accountStatus } from '../services/access.service.js';
 import { applyAdminBootstrap } from '../services/roles.service.js';
 import { HttpError } from '../utils/httpError.js';
+import { Vinculo } from '../models/index.js';
 
 const email = z
   .string({ error: 'Ingresá tu email.' })
@@ -39,7 +40,13 @@ export { password as passwordSchema };
 const olvideSchema = z.object({ email });
 const token = z.string({ error: 'Falta el enlace.' }).trim().min(1, { error: 'Falta el enlace.' }).max(100);
 const verificarSchema = z.object({ token });
-const restablecerSchema = z.object({ token, password });
+const restablecerSchema = z.object({
+  token,
+  password,
+  // Al activar una cuenta que creó un instructor: la persona confirma su nombre y acepta la política.
+  nombre: z.string().trim().min(2, { error: 'Ingresá tu nombre (mínimo 2 caracteres).' }).max(80).optional(),
+  acepta_privacidad: z.boolean().optional(),
+});
 
 const ENLACE_INVALIDO = () =>
   new HttpError(400, 'El enlace para restablecer la contraseña venció o ya se usó. Pedí uno nuevo.', { code: 'enlace_invalido' });
@@ -86,17 +93,45 @@ export function createAuthRouter({ config, tokens, userService, passwords, maile
   // el token nunca viaje en una URL.
   router.post('/restablecer/verificar', limiters.reset, validate(verificarSchema), async (req, res) => {
     const user = await passwords.usuarioDelToken(req.valid.body.token);
-    res.json(user ? { valido: true, email: user.email } : { valido: false });
+    if (!user) return res.json({ valido: false });
+    // Cuenta creada por un instructor: se muestra quién la anotó y se pide aceptar la política.
+    const vinculo = user.pendiente_activacion
+      ? await Vinculo.findOne({ alumno: user._id }).sort({ creado_en: -1 }).populate('instructor', 'nombre').lean()
+      : null;
+    res.json({
+      valido: true,
+      email: user.email,
+      nombre: user.nombre,
+      activacion: Boolean(user.pendiente_activacion),
+      requiere_privacidad: !user.privacidad?.aceptada_en,
+      instructor: vinculo?.instructor?.nombre ?? null,
+    });
   });
 
-  // Contraseña nueva desde el enlace: la guarda, cierra las otras sesiones y abre una nueva.
+  // Contraseña nueva desde el enlace (o primera contraseña de una cuenta invitada): la guarda,
+  // cierra las otras sesiones y abre una nueva.
   router.post('/restablecer', limiters.reset, validate(restablecerSchema), async (req, res) => {
+    const { nombre, acepta_privacidad: acepta } = req.valid.body;
     const user = await passwords.usuarioDelToken(req.valid.body.token);
     if (!user) throw ENLACE_INVALIDO();
+    const now = new Date();
+    if (!user.privacidad?.aceptada_en) {
+      if (acepta !== true) {
+        throw new HttpError(400, 'Para activar la cuenta tenés que aceptar la Política de Privacidad.', {
+          code: 'datos_invalidos',
+          details: { acepta_privacidad: ['Para activar la cuenta tenés que aceptar la Política de Privacidad.'] },
+        });
+      }
+      user.privacidad = { version: config.privacyPolicyVersion, aceptada_en: now };
+    }
+    const activacion = Boolean(user.pendiente_activacion);
+    if (activacion && nombre) user.nombre = nombre;
     await passwords.cambiar(user, req.valid.body.password);
-    user.ultimo_login = new Date();
+    user.ultimo_login = now;
     await user.save();
-    logger.info('Contraseña restablecida con un enlace', { userId: user.id });
+    logger.info(activacion ? 'Cuenta activada (invitación de un instructor)' : 'Contraseña restablecida con un enlace', {
+      userId: user.id,
+    });
     await sendSession(res, user);
   });
 
@@ -135,7 +170,8 @@ export function createAuthRouter({ config, tokens, userService, passwords, maile
         logger.warn('No se pudo aplicar ADMIN_EMAILS', { err: bootstrapErr });
       }
       setSessionCookie(res, tokens.signSession(user), config);
-      return res.redirect(`${front}/app`);
+      // Los instructores empiezan en «Mis alumnos»; el resto, en sus cursos.
+      return res.redirect(`${front}${user.rol === 'instructor' ? '/instructor' : '/app'}`);
     })(req, res, next);
   });
 

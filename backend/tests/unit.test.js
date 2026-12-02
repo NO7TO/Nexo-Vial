@@ -52,8 +52,9 @@ describe('checkCourseAccess (acceso a cada curso)', () => {
     });
   });
 
-  it('instructores y administradores siempre tienen acceso', () => {
-    for (const rol of ['instructor', 'admin']) {
+  it('editores y administradores siempre tienen acceso; un instructor (escuela) necesita su acceso como cualquiera', () => {
+    expect(checkCourseAccess(user({ rol: 'instructor' }), CURSO, null).motivo).toBe('sin_compra');
+    for (const rol of ['editor', 'admin']) {
       expect(checkCourseAccess(user({ rol }), CURSO, null, NOW)).toMatchObject({ tiene_acceso: true, motivo: MOTIVO.STAFF });
     }
   });
@@ -78,7 +79,8 @@ describe('checkCourseAccess (acceso a cada curso)', () => {
 
   it('el estado de la cuenta no depende de los cursos', () => {
     expect(accountStatus(user())).toEqual({ rol: 'alumno', activo: true, staff: false });
-    expect(accountStatus(user({ rol: 'instructor' }))).toEqual({ rol: 'instructor', activo: true, staff: true });
+    expect(accountStatus(user({ rol: 'editor' }))).toEqual({ rol: 'editor', activo: true, staff: true });
+    expect(accountStatus(user({ rol: 'instructor' }))).toEqual({ rol: 'instructor', activo: true, staff: false });
   });
 });
 
@@ -139,7 +141,7 @@ describe('curso: desbloqueo en orden', () => {
     expect(s.map((x) => x.estado)).toEqual([ESTADO.APROBADO, ESTADO.APROBADO, ESTADO.DISPONIBLE]);
   });
 
-  it('instructores y admins ven todo desbloqueado', () => {
+  it('editores y admins ven todo desbloqueado', () => {
     expect(buildCourseState(modulos, [], { staff: true }).every((x) => x.desbloqueado)).toBe(true);
   });
 

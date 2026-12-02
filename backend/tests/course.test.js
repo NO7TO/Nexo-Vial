@@ -77,12 +77,15 @@ describe('catálogo público (landing)', () => {
     expect(json).not.toMatch(/correcta|enunciado|clip\.mp4|fuentes/);
   });
 
-  it('los cursos en borrador no se muestran (salvo a instructores y admins)', async () => {
+  it('los cursos en borrador no se muestran (salvo a editores y admins)', async () => {
     const borrador = await createCurso({ publicado: false });
     expect((await request(app).get(`/api/cursos/${borrador.slug}`)).status).toBe(404);
     expect((await request(app).get('/api/cursos/no-existe')).body.error.code).toBe('curso_no_encontrado');
+    const editor = await createUser({ rol: 'editor', acceso: false });
+    expect((await agentAs(app, config, editor).get(`/api/cursos/${borrador.slug}`)).status).toBe(200);
+    // Un instructor (escuela) es un cliente: no ve los borradores.
     const instructor = await createUser({ rol: 'instructor', acceso: false });
-    expect((await agentAs(app, config, instructor).get(`/api/cursos/${borrador.slug}`)).status).toBe(200);
+    expect((await agentAs(app, config, instructor).get(`/api/cursos/${borrador.slug}`)).status).toBe(404);
   });
 });
 
@@ -175,7 +178,7 @@ describe('varios cursos', () => {
     expect(detalle.body.resumen.total).toBe(2);
   });
 
-  it('un módulo de un curso en borrador no se puede abrir (salvo instructores y admins)', async () => {
+  it('un módulo de un curso en borrador no se puede abrir (salvo editores y admins)', async () => {
     const borrador = await createCurso({ publicado: false });
     const m = await createModulo({ curso: borrador._id });
     const alumno = await createUser({ curso: borrador });
@@ -363,18 +366,18 @@ describe('reproducción', () => {
 
   it('un módulo con el video todavía procesándose no se puede reproducir', async () => {
     const m = await createModulo({ publicado: false, video: { proveedor: 'bunny', bunny_id: 'x', estado: 'procesando' } });
-    const instructor = await createUser({ rol: 'instructor', acceso: false });
-    const res = await agentAs(app, config, instructor).get(`/api/modulos/${m.id}/reproduccion`);
+    const editor = await createUser({ rol: 'editor', acceso: false });
+    const res = await agentAs(app, config, editor).get(`/api/modulos/${m.id}/reproduccion`);
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('video_no_disponible');
   });
 });
 
-describe('instructores y admins', () => {
+describe('editores y admins', () => {
   it('ven todo desbloqueado, pueden abrir borradores (vista previa) y responder sin ver el video', async () => {
     const [, , m3] = await cursoDeTres();
-    const instructor = await createUser({ rol: 'instructor', acceso: false });
-    const agent = agentAs(app, config, instructor);
+    const editor = await createUser({ rol: 'editor', acceso: false });
+    const agent = agentAs(app, config, editor);
     const estado = await agent.get(ESTADO_URL);
     expect(estado.body.acceso.motivo).toBe('staff');
     expect(estado.body.modulos.map((m) => m.estado)).toEqual(['disponible', 'disponible', 'disponible']);

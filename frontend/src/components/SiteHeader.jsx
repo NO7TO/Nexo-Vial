@@ -13,11 +13,12 @@ const LANDING_LINKS = [
 ];
 
 export function SiteHeader() {
-  const { user, status, logout, isStaff } = useAuth();
+  const { user, status, logout, isStaff, isInstructor } = useAuth();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const inApp = location.pathname.startsWith('/app') || location.pathname.startsWith('/panel');
+  const inApp = ['/app', '/panel', '/instructor'].some((p) => location.pathname.startsWith(p));
+  const inicio = isInstructor ? '/instructor' : '/app';
 
   // Cierra el menú móvil al navegar.
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
@@ -33,7 +34,7 @@ export function SiteHeader() {
         Saltar al contenido
       </a>
       <div className="container site-header__inner">
-        <Link to={user ? '/app' : '/'} className="site-header__brand" aria-label="Nexo Vial, ir al inicio">
+        <Link to={user ? inicio : '/'} className="site-header__brand" aria-label="Nexo Vial, ir al inicio">
           <Logo variant="auto" />
         </Link>
 
@@ -55,6 +56,11 @@ export function SiteHeader() {
         <nav id="menu-principal" className={`site-nav ${open ? 'is-open' : ''}`} aria-label="Principal">
           {inApp && user ? (
             <ul className="site-nav__links">
+              {isInstructor ? (
+                <li>
+                  <NavLink to="/instructor">Mis alumnos</NavLink>
+                </li>
+              ) : null}
               <li>
                 <NavLink to="/app" end>
                   Mis cursos
@@ -88,8 +94,8 @@ export function SiteHeader() {
             ) : user ? (
               <>
                 {!inApp ? (
-                  <Link className="btn btn--primary btn--sm" to="/app">
-                    Mis cursos
+                  <Link className="btn btn--primary btn--sm" to={inicio}>
+                    {isInstructor ? 'Mis alumnos' : 'Mis cursos'}
                   </Link>
                 ) : null}
                 <button type="button" className="btn btn--outline btn--sm" onClick={handleLogout}>

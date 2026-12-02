@@ -66,6 +66,18 @@ sequenceDiagram
 - La API nunca recibe datos de tarjetas: todo eso queda en Mercado Pago.
 - En el resumen de la tarjeta aparece `MP_STATEMENT_DESCRIPTOR` (por defecto `NEXOVIAL`).
 
+## Compras de los instructores (escuelas)
+
+Los instructores (cuentas con rol **Instructor**, que asigna un admin en **Panel → Usuarios**) compran accesos para sus alumnos desde **Mis alumnos**, con el mismo Checkout Pro y al mismo precio por alumno que tiene el curso:
+
+- **Comprar cupos**: un paquete de accesos (1 a 200) para usar más adelante. Cuando Mercado Pago aprueba el pago, los cupos aparecen disponibles. No vencen.
+- **Anotar alumnos**: carga nombre y email de cada uno (o pega una lista). Primero se usan los cupos disponibles; si faltan, paga en ese momento los que faltan y esos alumnos se anotan cuando el pago se aprueba (si paga en efectivo, cuando se acredita).
+- Cada alumno anotado recibe los días de acceso del curso desde ese momento (si ya tenía acceso vigente, se suman). Si no tenía cuenta, se le crea y le llega una invitación para elegir su contraseña; si ya tenía, el curso aparece en su cuenta.
+- **Reembolsos**: si se devuelve el pago, se anulan esos cupos y a los alumnos anotados con ellos se les descuentan los días.
+- **Transferencias o cortesías**: en **Panel → Usuarios → (instructor) → Gestión → Cupos para sus alumnos**, el admin agrega cupos sin pago (o quita los que no se usaron).
+
+En **Panel → Pagos** las compras de cupos se ven con su cantidad (por ejemplo «Curso · 5 accesos de 90 días»).
+
 ## Accesos sin pago
 
 Para becas, cortesías o pagos por transferencia directa: **Panel → Alumnos → (alumno) → Gestión → Dar acceso** (solo administradores), indicando los días.

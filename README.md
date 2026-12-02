@@ -1,6 +1,6 @@
 # Nexo Vial · Instituto de Formación Vial
 
-Sitio de **Nexo Vial** y plataforma de **cursos online** (el primero: **«Capacitación a instructores de escuelas de conducir»**): módulos en video que se habilitan en orden, con una evaluación que hay que aprobar para avanzar, pago por curso con **Mercado Pago**, videos en **Bunny Stream** y un panel para instructores y administradores.
+Sitio de **Nexo Vial** y plataforma de **cursos online** (el primero: **«Capacitación a instructores de escuelas de conducir»**): módulos en video que se habilitan en orden, con una evaluación que hay que aprobar para avanzar, pago por curso con **Mercado Pago**, **instructores y escuelas que compran accesos para sus alumnos**, videos en **Bunny Stream** y un panel para el equipo.
 
 ![Landing](docs/img/landing.webp)
 
@@ -21,12 +21,13 @@ Sitio de **Nexo Vial** y plataforma de **cursos online** (el primero: **«Capaci
 | Módulos | Cada módulo es de un curso (y se puede mover a otro). Un video por módulo. Se habilitan en orden: para pasar al siguiente hay que ver el video (al menos el 90 %) y aprobar la evaluación. El avance del video se valida contra el tiempo real, así que no alcanza con adelantarlo. Un módulo sin preguntas se aprueba al terminar el video |
 | Evaluaciones | Preguntas de opción múltiple (2 a 6 opciones numeradas, una correcta) corregidas en el servidor. Si no aprueba, solo ve qué preguntas falló; al aprobar ve las respuestas correctas y las explicaciones |
 | Contenido del curso | `backend/src/content/curso.js`: los 11 módulos teóricos con sus preguntas. Se cargan como borradores; desde el panel se sube cada video y se publica |
-| Roles | **Alumno** (cursa), **instructor** (módulos, preguntas, videos y avance de alumnos) y **administrador** (además cursos, usuarios, pagos y accesos) |
+| Roles | **Alumno** (cursa), **instructor** (escuela o instructor de manejo: compra accesos y anota a sus alumnos), **editor** (módulos, preguntas, videos y avance de los alumnos) y **administrador** (además cursos, usuarios, cupos, pagos y accesos) |
+| Instructores | En **Mis alumnos** compran cupos (accesos a un curso) con Mercado Pago, anotan alumnos con nombre y email (también pegando una lista) y ven su avance en esos cursos. Si un alumno no tenía cuenta, se le crea y le llega una invitación para elegir su contraseña; si faltan cupos al anotar, los que faltan se pagan en ese momento. El admin también les agrega cupos (por ejemplo, pagados por transferencia) |
 | Videos | [Bunny Stream](docs/videos.md): subida directa desde el panel (reanudable), reproductor con enlaces firmados que vencen y webhook de codificación |
-| Pagos | [Mercado Pago Checkout Pro](docs/pagos.md): pago único por curso que habilita ese curso por los días que tenga configurados (por defecto 90), con confirmación por webhook y al volver al sitio. Los reembolsos quitan el acceso |
+| Pagos | [Mercado Pago Checkout Pro](docs/pagos.md): pago único por curso que habilita ese curso por los días que tenga configurados (por defecto 90), o compra de cupos de un instructor; con confirmación por webhook y al volver al sitio. Los reembolsos quitan el acceso (o anulan los cupos) |
 | Cuentas | Email y contraseña o Google (Passport + PKCE), sesión en cookie httpOnly, contraseña olvidada (enlace por email o generado desde el panel), exportar y eliminar datos (RGPD) |
 | Tareas automáticas | El acceso a cada curso vence solo en su fecha; cada noche se informa cuántos vencieron (y opcionalmente se eliminan las cuentas inactivas tras `PURGE_AFTER_DAYS`) |
-| Tests | 159 de backend (Vitest + Supertest + MongoDB) y 36 de frontend (Testing Library) |
+| Tests | 190 de backend (Vitest + Supertest + MongoDB) y 63 de frontend (Testing Library) |
 
 ## Cómo avanza un alumno
 
@@ -36,6 +37,7 @@ flowchart LR
   K --> C[Lo compra con Mercado Pago]
   C -->|webhook o vuelta al sitio| A[Acceso a ese curso por sus días]
   K -->|curso gratuito| A
+  I[Su instructor lo anota y usa un cupo] -->|invitación por email: elige su contraseña| A
   A --> V[Mira el video del módulo]
   V -->|90 % visto| E{Evaluación}
   E -->|no aprueba| V2[Ve qué falló y reintenta] --> E
@@ -64,7 +66,8 @@ Usuarios de prueba (contraseña `Demo12345!`):
 | `nuevo@nexovial.local` | Registrado, todavía no compró ningún curso |
 | `vence@nexovial.local` | Acceso que vence en 5 días |
 | `expirado@nexovial.local` | Acceso vencido |
-| `instructor@nexovial.local` | Instructor (panel de módulos y alumnos) |
+| `instructor@nexovial.local` | Instructor (escuela): anotó a Lucía y tiene 4 cupos disponibles |
+| `editor@nexovial.local` | Editor (panel de módulos y alumnos) |
 | `admin@nexovial.local` | Administrador (además cursos, usuarios y pagos) |
 
 Sin claves de Bunny ni de Mercado Pago el sitio funciona igual: se usan los videos de ejemplo y el botón de compra pasa a ser «Escribinos para comprar».
@@ -122,5 +125,5 @@ nexovial/
 - [ ] Revisar las preguntas de cada módulo en el panel y publicar los módulos.
 - [ ] Cargar las credenciales de producción de Mercado Pago y definir el precio y los días de cada curso en **Panel → Cursos** ([docs/pagos.md](docs/pagos.md)).
 - [ ] Poner tu email en `ADMIN_EMAILS` para entrar como administrador.
-- [ ] Configurar el correo que manda los enlaces de «¿Olvidaste tu contraseña?» ([docs/despliegue.md](docs/despliegue.md#email-contraseñas-olvidadas)).
+- [ ] Configurar el correo que manda los enlaces de «¿Olvidaste tu contraseña?» y las invitaciones de los instructores ([docs/despliegue.md](docs/despliegue.md#email-contraseñas-e-invitaciones)).
 - [ ] Revisar la política de privacidad con un profesional ([docs/rgpd.md](docs/rgpd.md)).

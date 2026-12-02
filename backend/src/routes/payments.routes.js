@@ -6,6 +6,7 @@ import { validate } from '../middleware/validate.js';
 import { checkCourseAccess } from '../services/access.service.js';
 import { findCurso } from '../services/cursos.service.js';
 import { serializePago } from '../services/payment.service.js';
+import { cuposPorCurso } from '../services/instructor.service.js';
 
 const checkoutSchema = z.object({
   // id o slug del curso que se compra
@@ -25,7 +26,7 @@ const confirmarSchema = z.object({
     .optional(),
 });
 
-export function createPaymentsRouter({ payments }) {
+export function createPaymentsRouter({ payments, mailer }) {
   const router = Router();
   router.use(requireAuth);
 
@@ -41,10 +42,19 @@ export function createPaymentsRouter({ payments }) {
     const pago = await payments.confirmForUser(req.user, { pagoId: req.valid.body.pago_id, paymentId: req.valid.body.payment_id });
     const [user, curso] = await Promise.all([User.findById(req.user._id), pago.curso ? Curso.findById(pago.curso).lean() : null]);
     const acceso = curso ? checkCourseAccess(user, curso, await Acceso.findOne({ usuario: user._id, curso: curso._id }).lean()) : null;
+    // Compra de un instructor: cuántos cupos de ese curso le quedan disponibles.
+    const cupos =
+      pago.tipo === 'cupos' && curso
+        ? {
+            ...((await cuposPorCurso(user._id))[String(curso._id)] ?? { disponibles: 0, asignados: 0 }),
+            email_habilitado: Boolean(mailer?.enabled),
+          }
+        : null;
     res.json({
       pago: serializePago(curso ? { ...pago.toObject(), curso } : pago),
       curso: curso ? { id: String(curso._id), slug: curso.slug, titulo: curso.titulo } : null,
       acceso,
+      cupos,
     });
   });
 

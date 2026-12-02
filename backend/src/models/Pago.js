@@ -5,6 +5,9 @@ export const PAGO_ESTADOS = Object.freeze(['pendiente', 'en_proceso', 'aprobado'
 /**
  * Compra de un curso. Se crea al iniciar el checkout (pendiente) y se actualiza con lo que
  * informa Mercado Pago (webhook o confirmación al volver al sitio).
+ * - tipo «curso»: un alumno compra su propio acceso.
+ * - tipo «cupos»: un instructor compra `cantidad` accesos al curso para sus alumnos. Si los compró
+ *   al anotarlos, `alumnos` son los que se inscriben al aprobarse el pago; el resto queda disponible.
  */
 const pagoSchema = new mongoose.Schema(
   {
@@ -15,6 +18,13 @@ const pagoSchema = new mongoose.Schema(
     proveedor: { type: String, enum: ['mercadopago'], default: 'mercadopago' },
     estado: { type: String, enum: PAGO_ESTADOS, default: 'pendiente' },
     estado_detalle: { type: String, default: '' },
+
+    tipo: { type: String, enum: ['curso', 'cupos'], default: 'curso' },
+    cantidad: { type: Number, default: 1, min: 1 },
+    alumnos: {
+      type: [{ _id: false, nombre: { type: String, trim: true, maxlength: 80 }, email: { type: String, lowercase: true, trim: true } }],
+      default: [],
+    },
 
     concepto: { type: String, required: true, maxlength: 200 },
     monto: { type: Number, required: true, min: 0 },

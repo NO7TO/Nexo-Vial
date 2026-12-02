@@ -13,7 +13,7 @@ export const MOTIVO = Object.freeze({
 
 /**
  * checkAccess por curso: una persona puede cursar si su cuenta está activa y además
- * - es instructora o administradora, o
+ * - es del equipo de Nexo Vial (editor o admin), o
  * - el curso es gratis, o
  * - tiene un acceso a ese curso que todavía no venció (fecha actual < fecha_expiracion).
  * `acceso` es el documento Acceso de ese usuario y curso (o null si nunca lo compró).

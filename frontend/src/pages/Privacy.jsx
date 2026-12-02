@@ -42,8 +42,13 @@ export default function Privacy() {
               contactos, archivos ni a otros datos de Google.
             </li>
             <li>
-              <strong>Datos del servicio:</strong> tipo de cuenta (alumno, instructor o administrador), fecha de alta, fecha de vencimiento
-              del acceso, último ingreso y estado de la cuenta.
+              <strong>Si te anotó tu instructor o tu escuela:</strong> tu nombre y tu email los cargó esa persona para crearte la cuenta (o
+              sumarte el curso) y mandarte la invitación. Guardamos quién te anotó y en qué cursos.
+            </li>
+            <li>
+              <strong>Datos del servicio:</strong> tipo de cuenta (alumno, instructor, editor o administrador), fecha de alta, fecha de
+              vencimiento del acceso, último ingreso y estado de la cuenta. Si sos instructor, también los accesos (cupos) que compraste y
+              los alumnos que anotaste.
             </li>
             <li>
               <strong>Datos del curso:</strong> tu avance en cada módulo (hasta dónde viste cada video), las respuestas e intentos de las
@@ -72,12 +77,14 @@ export default function Privacy() {
               6.1.b y 6.1.c RGPD).
             </li>
             <li>
-              <strong>Acompañarte en el curso:</strong> los instructores y administradores de {SITE.nombreCorto} pueden ver tu nombre, tu
-              email, tu avance y los resultados de tus evaluaciones (ejecución del contrato).
+              <strong>Acompañarte en el curso:</strong> el equipo de {SITE.nombreCorto} (editores y administradores) puede ver tu nombre, tu
+              email, tu avance y los resultados de tus evaluaciones. Si te anotó un instructor o una escuela, esa persona ve tu nombre, tu
+              email, tu último ingreso y tu avance en los cursos en los que te anotó, no en los demás (ejecución del contrato).
             </li>
             <li>
-              <strong>Recuperar tu cuenta:</strong> si pedís restablecer tu contraseña (o le pedís ayuda a un administrador), te mandamos a
-              tu email un enlace que vence y sirve una sola vez (ejecución del contrato). No te mandamos emails publicitarios.
+              <strong>Recuperar o activar tu cuenta:</strong> si pedís restablecer tu contraseña (o le pedís ayuda a un administrador), o si
+              te anotó un instructor, te mandamos a tu email un enlace que vence y sirve una sola vez; si ya tenías cuenta, un aviso del
+              curso nuevo (ejecución del contrato). No te mandamos emails publicitarios.
             </li>
             <li>
               <strong>Seguridad</strong> (prevenir accesos indebidos y abusos): interés legítimo (art. 6.1.f RGPD).

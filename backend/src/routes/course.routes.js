@@ -49,7 +49,7 @@ const MENSAJES_SIN_ACCESO = {
   [MOTIVO.INACTIVO]: 'Tu cuenta está desactivada. Escribinos para reactivarla.',
 };
 
-/** Curso visible para quien pregunta: los borradores solo los ven instructores y admins. */
+/** Curso visible para quien pregunta: los borradores solo los ven editores y admins. */
 async function cursoVisible(req, idOSlug) {
   const curso = await findCurso(idOSlug);
   if (!curso.publicado && !isStaff(req.user)) throw new HttpError(404, 'No encontramos ese curso.', { code: 'curso_no_encontrado' });
