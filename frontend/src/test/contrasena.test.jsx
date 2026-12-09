@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { SITE } from '../config/site.js';
 
 vi.mock('../api/client.js', async (original) => {
   const { ApiError } = await original();
@@ -140,7 +141,7 @@ describe('¿Olvidaste tu contraseña?', () => {
     await user.click(screen.getByRole('button', { name: 'Enviarme el enlace' }));
 
     const aviso = await screen.findByText('No podemos enviar el email en este momento');
-    expect(aviso.closest('.alert')).toHaveTextContent(/Escribinos a pablo\.ottonello@nexovial\.site/);
+    expect(aviso.closest('.alert')).toHaveTextContent(`Escribinos a ${SITE.contacto.email}`);
     expect(within(aviso.closest('.alert')).getByRole('link')).toHaveAttribute('href', expect.stringMatching(/^mailto:/));
   });
 });

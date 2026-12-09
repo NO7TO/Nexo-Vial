@@ -55,8 +55,9 @@
 }
 .hero h1 {
   color: #fff;
-  font-size: clamp(2.1rem, 4.6vw, 3.25rem);
-  line-height: 1.08;
+  font-size: clamp(1.75rem, 3.6vw, 2.75rem);
+  line-height: 1.12;
+  text-wrap: balance;
   margin-bottom: 18px;
 }
 .hero__lead {

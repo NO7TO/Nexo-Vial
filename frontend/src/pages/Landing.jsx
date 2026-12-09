@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router';
 import { Icon } from '../components/Icon.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { LogoMark } from '../components/Logo.jsx';
-import { CourseCard, CourseSteps, PriceCard, ProgramList, precioDe } from '../components/CourseOffer.jsx';
+import { CourseCard, CourseSteps, PriceCard, precioDe } from '../components/CourseOffer.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useCatalogo } from '../hooks/useCatalogo.js';
 import { SITE, contactHref, groupHref } from '../config/site.js';
@@ -23,15 +23,8 @@ const CON_QUIENES = [
 
 const PRINCIPIOS = ['Compromiso', 'Innovación', 'Colaboración', 'Mejora continua'];
 
-// Temario de respaldo mientras se carga (o si todavía no hay módulos publicados).
-const TEMAS = [
-  { titulo: 'El alumno como protagonista', texto: 'Entrevista inicial, plan personalizado y objetivos de la formación.' },
-  { titulo: 'Psicología del aprendizaje', texto: 'Estrés y rendimiento, perfiles de conductores y la relación mente–cuerpo.' },
-  { titulo: 'El vehículo', texto: 'Mantenimiento, inspección y preconducción.' },
-  { titulo: 'Técnica de conducción', texto: 'Balance embrague/acelerador, marchas, dimensiones y circulación.' },
-  { titulo: 'Maniobras', texto: 'Intersecciones, giros, estacionamiento, cambio de frente y marcha atrás.' },
-  { titulo: 'Circulación urbana y en ruta', texto: 'Frenado, distancias de seguridad y adelantamientos.' },
-];
+// Títulos de respaldo para la vista previa del hero mientras se carga (o si todavía no hay módulos publicados).
+const TEMAS = ['El alumno como protagonista', 'Psicología del aprendizaje', 'El vehículo'];
 
 const INTRO_CURSO =
   'Un recorrido completo por el rol del instructor: desde la normativa de tránsito, la entrevista inicial y el plan personalizado de cada alumno hasta la circulación en ruta y el examen, con el alumno como protagonista.';
@@ -83,7 +76,7 @@ function preguntas({ curso, varios }) {
 
 /** Vista previa del curso (decorativa): así se ve el avance por módulos. */
 function CoursePreview({ modulos }) {
-  const items = (modulos?.length ? modulos.slice(0, 3).map((m) => m.titulo) : TEMAS.slice(0, 3).map((t) => t.titulo)).map((titulo, i) => ({
+  const items = (modulos?.length ? modulos.slice(0, 3).map((m) => m.titulo) : TEMAS).map((titulo, i) => ({
     titulo,
     estado: ['aprobado', 'actual', 'bloqueado'][i],
   }));
@@ -131,7 +124,7 @@ export default function Landing() {
   const ctaTo = conCuenta ? '/app' : '/registro';
   const ctaLabel = conCuenta ? 'Ir a mis cursos' : 'Empezar ahora';
 
-  // Con un solo curso la landing lo presenta completo (precio y programa); con varios, muestra el catálogo.
+  // Con un solo curso la landing lo presenta con su precio; con varios, muestra el catálogo.
   const cursos = data?.cursos ?? [];
   const varios = cursos.length > 1;
   const curso = varios ? null : (cursos[0] ?? null);
@@ -152,7 +145,7 @@ export default function Landing() {
         <div className="container hero__grid">
           <div className="hero__copy">
             <p className="kicker kicker--light">{SITE.bajada}</p>
-            <h1 id="hero-title">Formación profesional para instructores de manejo</h1>
+            <h1 id="hero-title">Teórico de Normativa Uruguaya de Tránsito, para Conducción de vehículos categoría A, G1 y G2</h1>
             <p className="hero__lead">
               Unimos experiencia y conocimiento para acompañar el desarrollo profesional de instructores y escuelas de conducir. Un curso
               online por módulos en video, con evaluaciones para avanzar.
@@ -162,8 +155,8 @@ export default function Landing() {
                 {ctaLabel}
                 <Icon name="arrowRight" />
               </Link>
-              <a className="btn btn--ghost-light btn--lg" href={varios ? '#cursos' : '#programa'}>
-                {varios ? 'Ver los cursos' : 'Ver el programa'}
+              <a className="btn btn--ghost-light btn--lg" href="#cursos">
+                {varios ? 'Ver los cursos' : 'Ver el curso'}
               </a>
             </div>
             {varios ? (
@@ -285,34 +278,20 @@ export default function Landing() {
           </div>
         </section>
       ) : (
-        <>
-          <section className="section" id="cursos" aria-labelledby="curso-title">
-            <div className="container course">
-              <div>
-                <p className="kicker">Curso online</p>
-                <h2 id="curso-title">{curso?.titulo ?? 'Capacitación a instructores de escuelas de conducir'}</h2>
-                <p className="section__intro">{curso?.descripcion || INTRO_CURSO}</p>
-                <CourseSteps curso={curso} />
-              </div>
-              <PriceCard curso={curso} conCuenta={conCuenta} />
+        <section className="section" id="cursos" aria-labelledby="curso-title">
+          <div className="container course">
+            <div>
+              <p className="kicker">Curso online</p>
+              <h2 id="curso-title">{curso?.titulo ?? 'Capacitación a instructores de escuelas de conducir'}</h2>
+              <p className="section__intro">{curso?.descripcion || INTRO_CURSO}</p>
+              <CourseSteps curso={curso} />
             </div>
-          </section>
-
-          <section className="section section--tint" id="programa" aria-labelledby="programa-title">
-            <div className="container">
-              <header className="section__head">
-                <p className="kicker">Programa</p>
-                <h2 id="programa-title">
-                  {modulos.length > 1 ? `${modulos.length} módulos, en este orden` : modulos.length ? 'Un módulo' : 'Lo que vas a recorrer'}
-                </h2>
-              </header>
-              <ProgramList modulos={modulos.length ? modulos : TEMAS.map((t, i) => ({ ...t, descripcion: t.texto, orden: i + 1 }))} />
-            </div>
-          </section>
-        </>
+            <PriceCard curso={curso} conCuenta={conCuenta} />
+          </div>
+        </section>
       )}
 
-      <section className="section" id="con-quienes" aria-labelledby="con-quienes-title">
+      <section className="section section--tint" id="con-quienes" aria-labelledby="con-quienes-title">
         <div className="container">
           <header className="section__head section__head--center">
             <p className="kicker">Con quiénes trabajamos</p>
@@ -340,7 +319,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="section section--tint" id="preguntas" aria-labelledby="preguntas-title">
+      <section className="section" id="preguntas" aria-labelledby="preguntas-title">
         <div className="container faq">
           <header className="section__head">
             <p className="kicker">Preguntas frecuentes</p>
