@@ -16,6 +16,7 @@ import {
   videoListo,
 } from '../models/index.js';
 import { cuposPorCurso } from '../services/instructor.service.js';
+import { eliminarCuentas } from '../services/cuentas.service.js';
 import { requireRole } from '../middleware/auth.js';
 import { validate, validateObjectId } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
@@ -904,6 +905,19 @@ export function createPanelRouter({ config, storage, bunny, passwords, mailer, i
     }
     logger.info('Usuario actualizado desde el panel', { userId: usuario.id, por: req.user.id, cambios: Object.keys(req.valid.body) });
     res.json({ usuario: serializeUsuario(usuario.toObject()), acceso: accesoCurso });
+  });
+
+  // Eliminar una cuenta con todos sus datos personales, como la baja desde Mi cuenta: los cobros
+  // quedan registrados sin datos personales. La cuenta propia se elimina desde Mi cuenta.
+  router.delete('/usuarios/:id', admin, validateObjectId(), async (req, res) => {
+    const usuario = await User.findById(req.params.id).lean();
+    if (!usuario) throw new HttpError(404, 'No encontramos ese usuario.', { code: 'usuario_no_encontrado' });
+    if (String(usuario._id) === req.user.id) {
+      throw new HttpError(400, 'No podés eliminar tu propia cuenta desde el panel: hacelo desde Mi cuenta.', { code: 'autoeliminacion' });
+    }
+    await eliminarCuentas([usuario._id]);
+    logger.info('Cuenta eliminada desde el panel', { userId: String(usuario._id), rol: usuario.rol, por: req.user.id });
+    res.status(204).end();
   });
 
   // Enlace para que la persona elija una contraseña nueva: se le manda por email o el admin lo copia

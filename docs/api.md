@@ -10,7 +10,7 @@ Errores con formato uniforme:
 
 | Código HTTP | `code` habituales |
 | --- | --- |
-| 400 | `datos_invalidos`, `pago_no_corresponde`, `orden_invalido`, `autodegradacion`, `enlace_invalido`, `contrasena_incorrecta` |
+| 400 | `datos_invalidos`, `pago_no_corresponde`, `orden_invalido`, `autodegradacion`, `autoeliminacion`, `enlace_invalido`, `contrasena_incorrecta` |
 | 401 | `no_autenticado`, `credenciales_invalidas`, `usar_google`, `cuenta_sin_activar`, `token_stream_invalido` |
 | 403 | `sin_compra`, `acceso_expirado`, `usuario_inactivo`, `modulo_bloqueado`, `sin_permiso`, `origen_no_permitido` |
 | 404 | `curso_no_encontrado`, `modulo_no_encontrado`, `pago_no_encontrado`, `usuario_no_encontrado`, `alumno_no_encontrado`, `sin_cursos` |
@@ -113,6 +113,7 @@ Cada cupo es un acceso a un curso: al anotar a un alumno se asigna y le suma los
 | `GET /api/panel/alumnos?curso=&buscar=&pagina=&todos=1` · `GET /api/panel/alumnos/:id` | staff | Alumnos de un curso con su acceso y avance (con `todos=1`, también los que no lo tienen) · ficha con acceso, avance e intentos en cada curso, `anotado_por` (instructores que lo anotaron) y, si es instructor, `instructor: { alumnos, cupos }` |
 | `GET /api/panel/usuarios?buscar=&rol=&pagina=` | admin | Todas las cuentas, con `cursos_vigentes` |
 | `PATCH /api/panel/usuarios/:id` | admin | `{ rol?, activo?, acceso?: { accion: 'extender', curso, dias } \| { accion: 'quitar', curso } }` |
+| `DELETE /api/panel/usuarios/:id` | admin | Elimina la cuenta con sus datos, igual que `DELETE /api/account`: avance, accesos, vínculos con instructores y cupos sin usar; los pagos quedan sin datos personales y se la quita de las listas de alumnos de los pagos de cupos (`204`). La cuenta propia no: `400 autoeliminacion` |
 | `POST /api/panel/usuarios/:id/cupos` | admin | Instructores: `{ curso, accion: 'agregar' \| 'quitar', cantidad }` (hasta 500). Agrega cupos (pagos por transferencia, cortesías) o anula los disponibles → `{ cupos: { disponibles, asignados }, cambiados }`. `409 no_es_instructor` |
 | `POST /api/panel/usuarios/:id/restablecer` | admin | Enlace para elegir una contraseña nueva, válido 24 horas: `{}` → `{ url, expira_en }` · `{ enviar: true }` se lo manda por email → `{ enviado: true, email, expira_en }` |
 | `GET /api/panel/pagos` | admin | Últimos 200 pagos, con su curso |
@@ -124,7 +125,7 @@ Cada cupo es un acceso a un curso: al anotar a un alumno se asigna y le suma los
 | `GET /api/account/export` | Datos personales, accesos a cursos, avance y pagos (JSON) |
 | `PATCH /api/account` | `{ "nombre": "…" }` |
 | `POST /api/account/contrasena` | `{ actual, nueva }` (sin `actual` si la cuenta es solo de Google: crea la contraseña) → `{ user, cuenta }`. Cierra las sesiones de los otros dispositivos y renueva la de este. `400 contrasena_incorrecta` |
-| `DELETE /api/account` | `{ "confirmacion": "ELIMINAR" }` → borra la cuenta y el avance; los pagos quedan sin datos personales (`204`) |
+| `DELETE /api/account` | `{ "confirmacion": "ELIMINAR" }` → borra la cuenta y el avance; los pagos quedan sin datos personales (`204`). Un admin puede hacer lo mismo con otra cuenta desde el panel (`DELETE /api/panel/usuarios/:id`) |
 
 ## Límites por IP (configurables)
 

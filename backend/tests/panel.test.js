@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { Acceso, Curso, Modulo, Progreso, User, Pago } from '../src/models/index.js';
+import { Acceso, Cupo, Curso, Modulo, Progreso, User, Pago, Vinculo } from '../src/models/index.js';
 import { createBunnyService } from '../src/services/bunny.service.js';
 import { addDays } from '../src/utils/dates.js';
 import {
@@ -599,6 +599,100 @@ describe('administración', () => {
 
     const filtro = await admin.get('/api/panel/usuarios?rol=instructor');
     expect(filtro.body.usuarios.map((u) => u.id)).toEqual([alumno.id]);
+  });
+
+  it('elimina a un alumno con todos sus datos: los cobros quedan sin datos personales', async () => {
+    const admin = await comoAdmin();
+    const curso = await cursoDePrueba();
+    const modulo = await createModulo({ curso: curso._id });
+    const ana = await createUser({ nombre: 'Ana Pérez', email: 'ana@example.com' });
+    const sesionAna = agentAs(app, config, ana);
+    await Progreso.create({ usuario: ana._id, modulo: modulo._id, aprobado_en: new Date() });
+    const base = { curso: curso._id, monto: 100, moneda: 'UYU', dias_acceso: 30, estado: 'aprobado' };
+    await Pago.create({ ...base, usuario: ana._id, email: ana.email, concepto: 'Compra de Ana' });
+    // La anotó una escuela: vínculo, cupo usado y su nombre en la lista del pago de cupos.
+    const escuela = await createUser({ rol: 'instructor', acceso: false });
+    await Vinculo.create({ instructor: escuela._id, alumno: ana._id, cursos: [curso._id] });
+    await Cupo.create({
+      instructor: escuela._id,
+      curso: curso._id,
+      dias_acceso: 30,
+      origen: 'compra',
+      estado: 'asignado',
+      alumno: ana._id,
+    });
+    await Pago.create({
+      ...base,
+      usuario: escuela._id,
+      email: escuela.email,
+      tipo: 'cupos',
+      cantidad: 2,
+      alumnos: [
+        { nombre: 'Ana Pérez', email: 'ana@example.com' },
+        { nombre: 'Beto', email: 'beto@example.com' },
+      ],
+      concepto: 'Cupos de la escuela',
+    });
+
+    expect((await admin.delete(`/api/panel/usuarios/${ana.id}`)).status).toBe(204);
+
+    expect(await User.findById(ana._id)).toBeNull();
+    expect(await Progreso.countDocuments({ usuario: ana._id })).toBe(0);
+    expect(await Acceso.countDocuments({ usuario: ana._id })).toBe(0);
+    expect(await Vinculo.countDocuments({})).toBe(0);
+    expect(await Cupo.findOne({ estado: 'asignado' })).toMatchObject({ alumno: null });
+    expect(await Pago.findOne({ concepto: 'Compra de Ana' })).toMatchObject({ usuario: null, email: null, monto: 100 });
+    const cupos = await Pago.findOne({ concepto: 'Cupos de la escuela' }).lean();
+    expect(cupos.alumnos).toEqual([{ nombre: 'Beto', email: 'beto@example.com' }]);
+    expect(cupos.usuario).toEqual(escuela._id);
+
+    expect((await admin.get(`/api/panel/alumnos/${ana.id}`)).status).toBe(404);
+    expect((await admin.get('/api/panel/usuarios?buscar=ana')).body.total).toBe(0);
+    // Su sesión deja de valer.
+    expect((await sesionAna.get('/api/auth/me')).body.user).toBeNull();
+  });
+
+  it('al eliminar a un instructor se pierden sus cupos sin usar y sus alumnos conservan el acceso', async () => {
+    const admin = await comoAdmin();
+    const curso = await cursoDePrueba();
+    const escuela = await createUser({ rol: 'instructor', acceso: false });
+    const alumno = await createUser({ curso: curso._id });
+    await Vinculo.create({ instructor: escuela._id, alumno: alumno._id, cursos: [curso._id] });
+    await Cupo.create({ instructor: escuela._id, curso: curso._id, dias_acceso: 30, origen: 'admin' });
+    await Cupo.create({
+      instructor: escuela._id,
+      curso: curso._id,
+      dias_acceso: 30,
+      origen: 'admin',
+      estado: 'asignado',
+      alumno: alumno._id,
+    });
+
+    expect((await admin.delete(`/api/panel/usuarios/${escuela.id}`)).status).toBe(204);
+
+    expect(await User.findById(escuela._id)).toBeNull();
+    expect(await Cupo.countDocuments({ estado: 'disponible' })).toBe(0);
+    expect(await Cupo.findOne({ estado: 'asignado' })).toMatchObject({ instructor: null, alumno: alumno._id });
+    expect(await Vinculo.countDocuments({})).toBe(0);
+    expect(await Acceso.countDocuments({ usuario: alumno._id })).toBe(1);
+  });
+
+  it('solo un admin elimina cuentas, y no la suya', async () => {
+    const yo = await createUser({ rol: 'admin', acceso: false });
+    const admin = agentAs(app, config, yo);
+    const alumno = await createUser();
+
+    const propia = await admin.delete(`/api/panel/usuarios/${yo.id}`);
+    expect(propia.status).toBe(400);
+    expect(propia.body.error.code).toBe('autoeliminacion');
+    expect(await User.findById(yo._id)).not.toBeNull();
+
+    expect((await (await comoEditor()).delete(`/api/panel/usuarios/${alumno.id}`)).status).toBe(403);
+    expect(await User.findById(alumno._id)).not.toBeNull();
+
+    const inexistente = await admin.delete(`/api/panel/usuarios/${new User()._id}`);
+    expect(inexistente.status).toBe(404);
+    expect(inexistente.body.error.code).toBe('usuario_no_encontrado');
   });
 
   it('lista usuarios con sus cursos vigentes y los pagos con su curso', async () => {

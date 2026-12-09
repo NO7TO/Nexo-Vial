@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
@@ -342,6 +342,67 @@ function Gestion({ usuario, onUsuario, emailHabilitado, instructor, onCupos }) {
   );
 }
 
+/** Eliminar la cuenta con todos sus datos, como la baja desde Mi cuenta. La propia se elimina desde Mi cuenta. */
+function EliminarUsuario({ usuario, instructor, cursosConAcceso }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const propio = user?.id === usuario.id;
+  const cuposLibres = (instructor?.cupos ?? []).reduce((n, c) => n + (c.disponibles ?? 0), 0);
+
+  const eliminar = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.panel.eliminarUsuario(usuario.id);
+      navigate('/panel/usuarios', { replace: true, state: { aviso: `Eliminamos la cuenta de ${usuario.nombre} (${usuario.email}).` } });
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel panel--danger" aria-labelledby="eliminar-usuario-title">
+      <h2 id="eliminar-usuario-title">Eliminar usuario</h2>
+      {propio ? (
+        <p>
+          Tu propia cuenta no se elimina desde acá: hacelo desde <Link to="/app/cuenta">Mi cuenta</Link>.
+        </p>
+      ) : (
+        <>
+          <p>
+            Se borran su cuenta, su avance y sus accesos, y deja de figurar en el sitio. Los pagos que hizo quedan registrados sin sus
+            datos, para la contabilidad. No se puede deshacer.
+          </p>
+          {cursosConAcceso > 0 && !esStaff(usuario.rol) ? (
+            <p>
+              Tiene acceso vigente a {cursosConAcceso === 1 ? '1 curso' : `${cursosConAcceso} cursos`}: lo pierde, aunque lo haya pagado.
+            </p>
+          ) : null}
+          {usuario.rol === 'instructor' ? (
+            <p>
+              {cuposLibres > 0 ? `Pierde ${cuposLibres === 1 ? 'el cupo que no usó' : `los ${cuposLibres} cupos que no usó`}. ` : ''}
+              Los alumnos que anotó conservan su acceso.
+            </p>
+          ) : null}
+          {error ? <Alert tone="danger">{error}</Alert> : null}
+          <ConfirmButton
+            className="btn btn--danger"
+            confirmLabel="Sí, eliminar la cuenta"
+            warning={`¿Eliminar a ${usuario.nombre} (${usuario.email})? Esta acción no se puede deshacer.`}
+            onConfirm={eliminar}
+            disabled={busy}
+          >
+            {busy ? <Spinner /> : <Icon name="trash" />} Eliminar usuario
+          </ConfirmButton>
+        </>
+      )}
+    </section>
+  );
+}
+
 function TablaModulos({ modulos }) {
   if (modulos.length === 0) return <p className="muted">Este curso todavía no tiene módulos publicados.</p>;
   return (
@@ -503,6 +564,8 @@ export default function Alumno() {
       {cursos.map((c) => (
         <CursoDelAlumno key={c.curso.id} item={c} alumno={alumno} gestionar={isAdmin} onAcceso={actualizarAcceso(c.curso.id)} />
       ))}
+
+      {isAdmin ? <EliminarUsuario usuario={alumno} instructor={state.data.instructor} cursosConAcceso={conAcceso} /> : null}
     </>
   );
 }

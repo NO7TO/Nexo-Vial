@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { SITE } from '../config/site.js';
@@ -18,7 +18,14 @@ vi.mock('../api/client.js', async (original) => {
       cambiarContrasena: vi.fn(),
       misCursos: vi.fn(async () => ({ cursos: [] })),
       misPagos: vi.fn(async () => ({ pagos: [] })),
-      panel: { alumno: vi.fn(), enlaceContrasena: vi.fn(), actualizarUsuario: vi.fn(), cuposInstructor: vi.fn() },
+      panel: {
+        alumno: vi.fn(),
+        enlaceContrasena: vi.fn(),
+        actualizarUsuario: vi.fn(),
+        cuposInstructor: vi.fn(),
+        eliminarUsuario: vi.fn(),
+        usuarios: vi.fn(),
+      },
     },
   };
 });
@@ -30,6 +37,7 @@ const { default: Olvide } = await import('../pages/Olvide.jsx');
 const { default: Restablecer } = await import('../pages/Restablecer.jsx');
 const { default: Account } = await import('../pages/Account.jsx');
 const { default: Alumno } = await import('../pages/panel/Alumno.jsx');
+const { default: Usuarios } = await import('../pages/panel/Usuarios.jsx');
 
 const TOKEN = 'a'.repeat(43);
 const ANA = {
@@ -80,6 +88,7 @@ function renderEn(ruta, { estado } = {}) {
               </RequireAuth>
             }
           />
+          <Route path="/panel/usuarios" element={<Usuarios />} />
         </Routes>
         <Ubicacion />
         <Sesion />
@@ -345,5 +354,61 @@ describe('Panel: enlace para restablecer la contraseña de otra persona', () => 
     renderEn('/panel/alumnos/u2');
     expect(await screen.findByRole('heading', { level: 1, name: 'Lucía Fernández' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Contraseña' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Eliminar usuario' })).not.toBeInTheDocument();
+  });
+
+  it('un admin elimina una cuenta (con confirmación) y vuelve a la lista de usuarios', async () => {
+    const user = userEvent.setup();
+    conSesion({ ...ANA, rol: 'admin' });
+    api.panel.alumno.mockResolvedValue({
+      ...ficha(true),
+      cursos: [
+        {
+          curso: { id: 'c1', titulo: 'Manejo Preventivo', gratis: false },
+          acceso: { motivo: 'acceso_activo', tiene_acceso: true, fecha_expiracion: '2027-01-30T12:00:00Z', dias_restantes: 50 },
+          modulos: [],
+        },
+      ],
+    });
+    api.panel.eliminarUsuario.mockResolvedValue(null);
+    api.panel.usuarios.mockResolvedValue({ total: 1, pagina: 1, paginas: 1, usuarios: [{ ...ANA, rol: 'admin', activo: true }] });
+    renderEn('/panel/alumnos/u2');
+
+    const seccion = (await screen.findByRole('heading', { name: 'Eliminar usuario' })).closest('section');
+    const s = within(seccion);
+    expect(seccion).toHaveTextContent('Tiene acceso vigente a 1 curso: lo pierde, aunque lo haya pagado.');
+    await user.click(s.getByRole('button', { name: /Eliminar usuario/ }));
+    expect(s.getByText('¿Eliminar a Lucía Fernández (lucia@example.com)? Esta acción no se puede deshacer.')).toBeInTheDocument();
+    expect(api.panel.eliminarUsuario).not.toHaveBeenCalled();
+    await user.click(s.getByRole('button', { name: 'Sí, eliminar la cuenta' }));
+
+    expect(api.panel.eliminarUsuario).toHaveBeenCalledWith('u2');
+    expect(await screen.findByText('Eliminamos la cuenta de Lucía Fernández (lucia@example.com).')).toBeInTheDocument();
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/panel/usuarios');
+    // El aviso no queda en el historial (no reaparece al recargar).
+    await waitFor(() => expect(screen.getByTestId('estado')).toHaveTextContent('null'));
+    expect(screen.getByText('Eliminamos la cuenta de Lucía Fernández (lucia@example.com).')).toBeInTheDocument();
+  });
+
+  it('a un instructor le avisa que pierde los cupos sin usar; la cuenta propia no se elimina desde el panel', async () => {
+    conSesion({ ...ANA, rol: 'admin' });
+    api.panel.alumno.mockResolvedValue({
+      ...ficha(true),
+      alumno: { ...ficha(true).alumno, rol: 'instructor', nombre: 'Escuela Rueda' },
+      instructor: {
+        alumnos: 3,
+        cupos: [{ curso: { id: 'c1', titulo: 'Manejo Preventivo', publicado: true }, disponibles: 2, asignados: 3 }],
+      },
+    });
+    const { unmount } = renderEn('/panel/alumnos/u2');
+    const seccion = (await screen.findByRole('heading', { name: 'Eliminar usuario' })).closest('section');
+    expect(seccion).toHaveTextContent('Pierde los 2 cupos que no usó. Los alumnos que anotó conservan su acceso.');
+    unmount();
+
+    api.panel.alumno.mockResolvedValue({ ...ficha(true), alumno: { ...ANA, rol: 'admin', activo: true, ultimo_login: null } });
+    renderEn('/panel/alumnos/u1');
+    const propia = (await screen.findByRole('heading', { name: 'Eliminar usuario' })).closest('section');
+    expect(propia).toHaveTextContent('Tu propia cuenta no se elimina desde acá: hacelo desde Mi cuenta.');
+    expect(within(propia).queryByRole('button', { name: /Eliminar usuario/ })).not.toBeInTheDocument();
   });
 });

@@ -7,7 +7,8 @@ import { clearSessionCookie, setSessionCookie } from '../auth/cookies.js';
 import { accountStatus } from '../services/access.service.js';
 import { HttpError } from '../utils/httpError.js';
 import { passwordSchema } from './auth.routes.js';
-import { cuposPorCurso, limpiarInstructoresDe } from '../services/instructor.service.js';
+import { cuposPorCurso } from '../services/instructor.service.js';
+import { eliminarCuentas } from '../services/cuentas.service.js';
 
 const updateSchema = z.object({
   nombre: z.string().trim().min(2, { error: 'Ingresá tu nombre (mínimo 2 caracteres).' }).max(80),
@@ -111,12 +112,8 @@ export function createAccountRouter({ config, tokens, passwords, limiters, logge
   });
 
   router.delete('/', validate(deleteSchema), async (req, res) => {
-    await Progreso.deleteMany({ usuario: req.user._id });
-    await Acceso.deleteMany({ usuario: req.user._id });
-    await limpiarInstructoresDe([req.user._id]);
     // Los cobros se conservan (obligación contable) pero sin datos personales.
-    await Pago.updateMany({ usuario: req.user._id }, { $set: { usuario: null, email: null } });
-    await User.deleteOne({ _id: req.user._id });
+    await eliminarCuentas([req.user._id]);
     clearSessionCookie(res, config);
     logger.info('Cuenta eliminada a pedido del usuario', { userId: req.user.id });
     res.status(204).end();

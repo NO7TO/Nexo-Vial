@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../../api/client.js';
 import { useApi } from '../../hooks/useApi.js';
 import { Alert } from '../../components/Alert.jsx';
@@ -12,15 +12,27 @@ export default function Usuarios() {
   const [pagina, setPagina] = useState(1);
   const state = useApi((signal) => api.panel.usuarios({ buscar, rol, pagina }, { signal }), [buscar, rol, pagina]);
   const loading = LoadState({ state, label: 'Cargando los usuarios…' });
+  // Aviso que deja la ficha al eliminar una cuenta; se saca del historial para que no reaparezca al recargar.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [aviso] = useState(() => location.state?.aviso ?? null);
+  useEffect(() => {
+    if (location.state?.aviso) navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate]);
 
   return (
     <>
       <PanelHead kicker="Administración" title="Usuarios">
         <p>
-          Todas las cuentas. Entrá a una para cambiar el rol, dar o quitar acceso a cada curso, o desactivarla. Para que alguien sea
-          administrador desde el primer ingreso, agregá su email a <code>ADMIN_EMAILS</code> en el servidor.
+          Todas las cuentas. Entrá a una para cambiar el rol, dar o quitar acceso a cada curso, desactivarla o eliminarla. Para que alguien
+          sea administrador desde el primer ingreso, agregá su email a <code>ADMIN_EMAILS</code> en el servidor.
         </p>
       </PanelHead>
+      {aviso ? (
+        <Alert tone="success" className="mb">
+          {aviso}
+        </Alert>
+      ) : null}
       <div className="toolbar">
         <SearchBox
           value={buscar}

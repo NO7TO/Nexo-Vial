@@ -151,6 +151,8 @@ export const api = {
     alumno: (id, opts) => get(`/panel/alumnos/${enc(id)}`, opts),
     usuarios: (params, opts) => get(`/panel/usuarios${qs(params)}`, opts),
     actualizarUsuario: (id, data) => patch(`/panel/usuarios/${enc(id)}`, data),
+    // Elimina la cuenta con todos sus datos (los pagos quedan sin datos personales).
+    eliminarUsuario: (id) => del(`/panel/usuarios/${enc(id)}`),
     // Enlace para que la persona elija una contraseña nueva: { enviar: true } se lo manda por email.
     enlaceContrasena: (id, data) => post(`/panel/usuarios/${enc(id)}/restablecer`, data),
     // Cupos de un instructor: { curso, accion: 'agregar' | 'quitar', cantidad }
